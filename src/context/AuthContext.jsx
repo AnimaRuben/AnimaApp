@@ -4,7 +4,7 @@ import { getDeviceTimezone } from '../lib/push'
 
 const AuthContext = createContext(null)
 
-const PROFILE_SELECT = 'id, email, has_seen_tutorial, has_seen_pwa_tutorial, timezone, notifications_enabled'
+const PROFILE_SELECT = 'id, email, has_seen_tutorial, has_seen_pwa_tutorial, timezone, notifications_enabled, role'
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)

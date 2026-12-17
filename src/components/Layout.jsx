@@ -4,12 +4,13 @@ import { useAuth } from '../context/AuthContext'
 import ConfirmDialog from './ConfirmDialog'
 
 export default function Layout({ children, title, hasUnsavedChanges = false }) {
-  const { user, signOut } = useAuth()
+  const { user, profile, signOut } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
   const onTutorial = location.pathname === '/tutorial'
   const onSettings = location.pathname === '/ajustes'
-  const [pendingAction, setPendingAction] = useState(null) // 'signout' | 'tutorial' | 'settings' | null
+  const onPanel = location.pathname === '/panel'
+  const [pendingAction, setPendingAction] = useState(null) // 'signout' | 'tutorial' | 'settings' | 'panel' | null
 
   function requestSignOut() {
     if (hasUnsavedChanges) {
@@ -31,6 +32,12 @@ export default function Layout({ children, title, hasUnsavedChanges = false }) {
     setPendingAction('settings')
   }
 
+  function requestGoPanel(e) {
+    if (!hasUnsavedChanges) return
+    e.preventDefault()
+    setPendingAction('panel')
+  }
+
   function handleConfirm() {
     const action = pendingAction
     setPendingAction(null)
@@ -40,6 +47,8 @@ export default function Layout({ children, title, hasUnsavedChanges = false }) {
       navigate('/tutorial')
     } else if (action === 'settings') {
       navigate('/ajustes')
+    } else if (action === 'panel') {
+      navigate('/panel')
     }
   }
 
@@ -65,6 +74,11 @@ export default function Layout({ children, title, hasUnsavedChanges = false }) {
               {!onSettings && (
                 <Link className="nav-link" to="/ajustes" onClick={requestGoSettings}>
                   Ajustes
+                </Link>
+              )}
+              {profile?.role === 'admin' && !onPanel && (
+                <Link className="nav-link admin-link" to="/panel" onClick={requestGoPanel}>
+                  Panel
                 </Link>
               )}
               <button type="button" className="nav-link nav-button" onClick={requestSignOut}>

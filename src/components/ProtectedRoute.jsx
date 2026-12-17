@@ -5,6 +5,7 @@ export default function ProtectedRoute({
   children,
   requireTutorialSeen,
   requirePwaTutorialSeen,
+  requireAdmin,
 }) {
   const { user, profile, loading } = useAuth()
 
@@ -47,6 +48,10 @@ export default function ProtectedRoute({
   }
 
   if (requirePwaTutorialSeen === false && profile.has_seen_pwa_tutorial) {
+    return <Navigate to="/" replace />
+  }
+
+  if (requireAdmin === true && profile.role !== 'admin') {
     return <Navigate to="/" replace />
   }
 

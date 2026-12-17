@@ -5,6 +5,8 @@ import TutorialPage from './pages/TutorialPage'
 import PwaInstallTutorialPage from './pages/PwaInstallTutorialPage'
 import RecordPage from './pages/RecordPage'
 import SettingsPage from './pages/SettingsPage'
+import DashboardPage from './pages/DashboardPage'
+import { DashboardProvider } from './components/dashboard/DashboardProvider'
 
 export default function App() {
   return (
@@ -34,6 +36,17 @@ export default function App() {
         element={
           <ProtectedRoute requireTutorialSeen={true} requirePwaTutorialSeen={true}>
             <SettingsPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/panel"
+        element={
+          <ProtectedRoute requireTutorialSeen={true} requirePwaTutorialSeen={true} requireAdmin={true}>
+            <DashboardProvider>
+              <DashboardPage />
+            </DashboardProvider>
           </ProtectedRoute>
         }
       />

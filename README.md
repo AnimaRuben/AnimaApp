@@ -105,3 +105,32 @@ npm run dev -- --host
 - [ ] Puedo guardar un registro con 0 sensaciones corporales.
 - [ ] Puedo guardar un registro con varias sensaciones.
 - [ ] Veo los datos en Supabase (Table Editor) y RLS impide ver datos de otros usuarios.
+# Fase 2A: panel de control
+## Ruta
+- `/panel` es visible y accesible solo para usuarios con `role = 'admin'` en `profiles`.
+- El panel usa el cliente Supabase autenticado (RLS), nunca service_role.
+- En la cabecera aparece el enlace "Panel" solo para administradores.
+
+## SQL de administrador
+Si tu proyecto no tiene todavía el rol y las políticas de administrador, ejecuta manualmente en SQL Editor:
+
+```sql
+\i supabase/phase2a_admin_access.sql
+```
+
+O copia y pega el contenido de `supabase/phase2a_admin_access.sql`. El archivo es idempotente.
+
+Para convertirte en administrador:
+
+```sql
+update public.profiles
+set role = 'admin'
+where email = 'tu-correo@ejemplo.com';
+```
+
+## Barra de tiempo y Panel 1
+- Selecciona rango con los deslizadores de la barra o un punto/día concreto.
+- "Invertir selección" muestra todo lo que queda fuera del rango.
+- "Ver todo" restablece la selección.
+- El panel 1 muestra histograma diario, semanal, hora moda y franjas horarias sin registros.
+- Con "Todos los usuarios", cada registro se normaliza con la zona horaria de su propio usuario (`profiles.timezone`).

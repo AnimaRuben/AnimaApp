@@ -1,4 +1,4 @@
-import { format } from 'date-fns'
+import { format, parseISO } from 'date-fns'
 import { useDashboard } from './DashboardProvider'
 import { rangeFromIndices } from '../../lib/dashboardData'
 
@@ -94,8 +94,8 @@ export default function TimeBar({ dailySeries, loading }) {
       </div>
 
       <div className="timebar-range-label">
-        <span>{format(new Date(dailySeries[startIndex].timestamp), 'dd/MM/yyyy')}</span>
-        <span>{format(new Date(dailySeries[endIndex].timestamp), 'dd/MM/yyyy')}</span>
+        <span>{format(parseISO(dailySeries[startIndex].date), 'dd/MM/yyyy')}</span>
+        <span>{format(parseISO(dailySeries[endIndex].date), 'dd/MM/yyyy')}</span>
       </div>
     </div>
   )

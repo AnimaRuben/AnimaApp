@@ -50,16 +50,23 @@ export function normalizeRecords(records, profilesById) {
 }
 
 export function filterRecordsBySelection(records, range, invertSelection) {
-  if (!range || !range.startDate || !range.endDate) {
+  if (!range || (!range.startDateKey && !range.startDate)) {
     return records
   }
 
-  const start = new Date(range.startDate).getTime()
-  const end = new Date(range.endDate).getTime()
-
-  if (start > end) return records
-
-  const inRange = (r) => r.timestamp >= start && r.timestamp <= end
+  // Comparamos fechas locales (yyyy-MM-dd), nunca timestamps UTC del navegador.
+  // Así el rango respeta la zona horaria de cada usuario (profiles.timezone).
+  let inRange
+  if (range.startDateKey && range.endDateKey) {
+    const startKey = range.startDateKey
+    const endKey = range.endDateKey
+    inRange = (r) => r.localDate >= startKey && r.localDate <= endKey
+  } else {
+    // Compatibilidad con rangos guardados antes de esta corrección.
+    const start = new Date(range.startDate).getTime()
+    const end = new Date(range.endDate).getTime()
+    inRange = (r) => r.timestamp >= start && r.timestamp <= end
+  }
 
   return invertSelection ? records.filter((r) => !inRange(r)) : records.filter(inRange)
 }
@@ -162,6 +169,8 @@ export function getFullRange(dailySeries) {
   return {
     startDate: new Date(dailySeries[0].timestamp),
     endDate: new Date(dailySeries[dailySeries.length - 1].timestamp + 24 * 60 * 60 * 1000 - 1),
+    startDateKey: dailySeries[0].date,
+    endDateKey: dailySeries[dailySeries.length - 1].date,
     startIndex: 0,
     endIndex: dailySeries.length - 1,
   }
@@ -178,5 +187,7 @@ export function rangeFromIndices(dailySeries, startIndex, endIndex) {
     endIndex: end,
     startDate: new Date(dailySeries[start].timestamp),
     endDate: new Date(dailySeries[end].timestamp + 24 * 60 * 60 * 1000 - 1),
+    startDateKey: dailySeries[start].date,
+    endDateKey: dailySeries[end].date,
   }
 }

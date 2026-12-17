@@ -116,6 +116,19 @@ export default function PanelQuadrants({ records }) {
     else handleSelectCell(cell)
   }
 
+  const handleHoverCell = (cell) => {
+    if (!cell) return
+    setHoveredKey(cell.key)
+    if (parcelMode) return
+    handleSelectCell(cell)
+  }
+
+  const handleHoverParcel = (parcel) => {
+    if (!parcel) return
+    setHoveredKey(parcel.id)
+    handleSelectParcel(parcel)
+  }
+
   return (
     <section className="card panel-card">
       <div className="panel-header">
@@ -176,7 +189,7 @@ export default function PanelQuadrants({ records }) {
             parcelMode={parcelMode}
             selectedKey={selectionKey}
             hoveredKey={hoveredKey}
-            onHoverCell={setHoveredKey}
+            onHoverCell={parcelMode ? handleHoverParcel : handleHoverCell}
             onLeaveCell={() => setHoveredKey(null)}
             onSelectCell={parcelMode ? handleSelectCellInParcelMode : handleSelectCell}
             onSelectParcel={handleSelectParcel}

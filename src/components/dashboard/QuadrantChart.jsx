@@ -101,8 +101,8 @@ function QuadrantChartBase({
               key={key}
               className={`quadrant-cell-g ${cell ? 'has-data' : 'empty'} ${isSelected ? 'selected' : ''} ${isHovered ? 'hovered' : ''}`}
               onMouseEnter={() => {
-                if (parcelMode && parcel) onHoverCell(parcel.id)
-                else if (!parcelMode && cell) onHoverCell(key)
+                if (parcelMode && parcel) onHoverCell(parcel)
+                else if (!parcelMode && cell) onHoverCell(cell)
               }}
               onMouseLeave={onLeaveCell}
               onClick={() => {
@@ -193,7 +193,7 @@ function QuadrantChartBase({
             <g
               key={parcel.id}
               className={`quadrant-parcel ${isSelected ? 'selected' : ''} ${isHovered ? 'hovered' : ''}`}
-              onMouseEnter={() => onHoverCell(parcel.id)}
+              onMouseEnter={() => onHoverCell(parcel)}
               onMouseLeave={onLeaveCell}
               onClick={() => handleParcelActivate(parcel)}
               onKeyDown={(e) => {

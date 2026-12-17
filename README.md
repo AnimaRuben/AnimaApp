@@ -134,3 +134,19 @@ where email = 'tu-correo@ejemplo.com';
 - "Ver todo" restablece la selección.
 - El panel 1 muestra histograma diario, semanal, hora moda y franjas horarias sin registros.
 - Con "Todos los usuarios", cada registro se normaliza con la zona horaria de su propio usuario (`profiles.timezone`).
+# Fase 2B: panel 2 (diagrama de cuadrantes y parcelas)
+## Qué muestra
+- Un plano 10x10 (4 cuadrantes, 5x5 cada uno) con valencia en X y activación en Y.
+- Cada registro cae en una casilla según su valencia/activación e intensidad (1-5).
+- El color indica cuántos registros hay en la casilla.
+- En cada casilla aparece el nombre más frecuente y `*` si hay más nombres.
+
+## Interacción
+- Al tocar o hacer clic en una casilla se muestra el detalle: lista completa de nombres con frecuencia y sensaciones corporales asociadas (`body_sensations`).
+- Toggle **"Ver parcelas"**: agrupa casillas anexas (lado o esquina) cuyos nombres top son similares (distancia Levenshtein <= 3) y las fusiona en una sola forma con el nombre mayoritario.
+- Selector **"Vista"**: "Resumen del periodo" o un día concreto dentro del rango seleccionado en la barra de tiempo.
+- El panel 2 respeta el mismo selector de usuario y la misma barra de tiempo (rango + invertir selección) que el panel 1.
+
+## Datos y permisos
+- Consulta `emotion_records` y `body_sensations` con el cliente Supabase autenticado (RLS). No usa `service_role`.
+- Requiere que el SQL de admin (`supabase/phase2a_admin_access.sql`) esté aplicado para que el admin pueda leer datos de todos los usuarios.

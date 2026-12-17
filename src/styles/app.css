@@ -1220,3 +1220,193 @@ svg {
   color: #7a4c0d;
   font-size: 0.92rem;
 }
+/* Fase 2B: panel de cuadrantes */
+.quadrant-controls {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.quadrant-view-select {
+  min-width: 260px;
+  flex: 1;
+  margin-top: 0;
+}
+
+.quadrant-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #d5e1dc;
+  border-radius: 10px;
+  background: #f7faf9;
+  color: #34413c;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.quadrant-toggle input {
+  width: 18px;
+  height: 18px;
+}
+
+.quadrant-help {
+  margin-bottom: 12px;
+}
+
+.quadrant-chart-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #e0e9e5;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.quadrant-chart {
+  display: block;
+  width: 100%;
+  min-width: 560px;
+  height: auto;
+}
+
+.quadrant-cell-g.has-data {
+  cursor: pointer;
+}
+
+.quadrant-cell-g.has-data:focus,
+.quadrant-parcel:focus {
+  outline: none;
+}
+
+.quadrant-cell-g.has-data:focus-visible rect,
+.quadrant-parcel:focus-visible path {
+  stroke: #1f4d3d;
+  stroke-width: 2.5;
+}
+
+.quadrant-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  font-size: 0.85rem;
+  color: #4a5a55;
+}
+
+.legend-dot.quadrant-low {
+  background: #e8f3ee;
+  border: 1px solid #b9cdc5;
+}
+
+.legend-dot.quadrant-high {
+  background: #2f6b55;
+}
+
+.quadrant-legend-note {
+  margin-left: 8px;
+}
+
+.quadrant-detail {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid #dbe7e2;
+  border-radius: 12px;
+  background: #f8fbfa;
+}
+
+.quadrant-detail.empty {
+  background: #fbfcfc;
+}
+
+.quadrant-detail-title {
+  margin: 4px 0;
+  font-size: 1.05rem;
+  color: #243a32;
+}
+
+.quadrant-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.quadrant-detail-block {
+  min-width: 0;
+}
+
+.quadrant-detail-subtitle {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  color: #34413c;
+}
+
+.quadrant-name-list,
+.quadrant-sensation-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quadrant-name-item,
+.quadrant-sensation-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  background: #ffffff;
+  border: 1px solid #e2ebe7;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.quadrant-name-text {
+  color: #243a32;
+  word-break: break-word;
+}
+
+.quadrant-name-count {
+  flex-shrink: 0;
+  min-width: 24px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e8f1ed;
+  color: #355247;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.quadrant-sensation-main {
+  color: #2e3f3a;
+}
+
+@media (max-width: 800px) {
+  .quadrant-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .quadrant-controls {
+    align-items: stretch;
+  }
+
+  .quadrant-view-select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .quadrant-toggle {
+    width: 100%;
+  }
+}

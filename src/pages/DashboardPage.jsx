@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Layout from '../components/Layout'
 import DashboardEmptyState from '../components/dashboard/DashboardEmptyState'
 import PanelRecordsTimeline from '../components/dashboard/PanelRecordsTimeline'
+import PanelQuadrants from '../components/dashboard/PanelQuadrants'
 import TimeBar from '../components/dashboard/TimeBar'
 import UserSelector from '../components/dashboard/UserSelector'
 import { useDashboard } from '../components/dashboard/DashboardProvider'
@@ -105,6 +106,8 @@ export default function DashboardPage() {
             hourStats={hourStats}
             recordCount={filteredRecords.length}
           />
+
+          <PanelQuadrants records={filteredRecords} />
         </>
       )}
     </Layout>

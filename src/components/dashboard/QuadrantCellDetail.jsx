@@ -24,7 +24,7 @@ export default function QuadrantCellDetail({ selection, sensationsState }) {
     return (
       <div className="quadrant-detail empty">
         <p className="muted small">
-          Pasa el cursor o toca una casilla para ver los nombres y las sensaciones corporales asociadas.
+          Pasa el cursor o toca una casilla para ver los nombres, las sensaciones corporales y las descripciones asociadas.
         </p>
       </div>
     )
@@ -35,6 +35,7 @@ export default function QuadrantCellDetail({ selection, sensationsState }) {
     ? `Parcela: ${parcel.label}`
     : `Casilla: ${quadrantLabel(cell.x, cell.y)}`
   const names = type === 'parcel' ? parcel.names : cell.names
+  const descriptions = type === 'parcel' ? (parcel.descriptions || []) : (cell.descriptions || [])
   const total = type === 'parcel' ? parcel.totalCount : cell.count
   const coords = type === 'parcel'
     ? `${parcel.cells.length} casillas combinadas`
@@ -88,6 +89,22 @@ export default function QuadrantCellDetail({ selection, sensationsState }) {
                     <strong>{s.part}</strong>: {s.sensation} <span className="muted">(int. {s.intensity})</span>
                   </span>
                   {s.count > 1 && <span className="quadrant-name-count">{s.count}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="quadrant-detail-block quadrant-detail-block-full">
+          <h4 className="quadrant-detail-subtitle">Descripción (opcional)</h4>
+          {descriptions.length === 0 ? (
+            <p className="muted small">Sin descripción.</p>
+          ) : (
+            <ul className="quadrant-description-list">
+              {descriptions.map((d) => (
+                <li key={d.text} className="quadrant-description-item">
+                  <span className="quadrant-description-text">“{d.text}”</span>
+                  {d.count > 1 && <span className="quadrant-name-count">{d.count}</span>}
                 </li>
               ))}
             </ul>

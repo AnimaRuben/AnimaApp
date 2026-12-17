@@ -1410,3 +1410,33 @@ svg {
     width: 100%;
   }
 }
+.quadrant-description-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quadrant-description-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  background: #ffffff;
+  border: 1px solid #e2ebe7;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.quadrant-description-text {
+  color: #2e3f3a;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.quadrant-detail-block-full {
+  grid-column: 1 / -1;
+}

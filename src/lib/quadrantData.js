@@ -82,6 +82,29 @@ function sortNames(nameMap) {
     .map(({ name, count }) => ({ name, count }))
 }
 
+function cleanDescription(value) {
+  const text = String(value ?? '').trim()
+  return text.length > 0 ? text : ''
+}
+
+function incrementDescriptionCount(descMap, rawDescription) {
+  const text = cleanDescription(rawDescription)
+  if (!text) return
+  const key = text.toLowerCase()
+  const prev = descMap.get(key)
+  if (prev) {
+    prev.count += 1
+  } else {
+    descMap.set(key, { text, count: 1 })
+  }
+}
+
+function sortDescriptions(descMap) {
+  return [...descMap.values()]
+    .sort((a, b) => b.count - a.count || a.text.localeCompare(b.text, 'es'))
+    .map(({ text, count }) => ({ text, count }))
+}
+
 export function buildQuadrantCells(records) {
   const cellsByKey = new Map()
 
@@ -99,6 +122,7 @@ export function buildQuadrantCells(records) {
         count: 0,
         recordIds: [],
         nameMap: new Map(),
+        descriptionMap: new Map(),
       }
       cellsByKey.set(key, cell)
     }
@@ -106,10 +130,12 @@ export function buildQuadrantCells(records) {
     cell.count += 1
     if (record.id) cell.recordIds.push(record.id)
     incrementNameCount(cell.nameMap, record.feeling_word)
+    incrementDescriptionCount(cell.descriptionMap, record.description)
   }
 
   const cells = [...cellsByKey.values()].map((cell) => {
     const names = sortNames(cell.nameMap)
+    const descriptions = sortDescriptions(cell.descriptionMap)
     return {
       key: cell.key,
       x: cell.x,
@@ -119,6 +145,7 @@ export function buildQuadrantCells(records) {
       names,
       topName: names[0]?.name || '(sin nombre)',
       topNameCount: names[0]?.count || 0,
+      descriptions,
     }
   })
 
@@ -183,6 +210,7 @@ export function buildParcels(cells, similarityThreshold = 3) {
 
     const parcelCells = componentKeys.map((k) => byKey.get(k)).filter(Boolean)
     const aggregateMap = new Map()
+    const descAggregateMap = new Map()
     let totalCount = 0
     const recordIds = []
     for (const pc of parcelCells) {
@@ -194,8 +222,15 @@ export function buildParcels(cells, similarityThreshold = 3) {
         if (prev) prev.count += n.count
         else aggregateMap.set(norm, { name: n.name, count: n.count })
       }
+      for (const d of pc.descriptions || []) {
+        const key = d.text.toLowerCase()
+        const prev = descAggregateMap.get(key)
+        if (prev) prev.count += d.count
+        else descAggregateMap.set(key, { text: d.text, count: d.count })
+      }
     }
     const names = [...aggregateMap.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'es'))
+    const descriptions = [...descAggregateMap.values()].sort((a, b) => b.count - a.count || a.text.localeCompare(b.text, 'es'))
 
     parcels.push({
       id: `parcel-${parcelCells.map((c) => c.key).sort().join('|')}`,
@@ -204,6 +239,7 @@ export function buildParcels(cells, similarityThreshold = 3) {
       totalCount,
       recordIds,
       names,
+      descriptions,
       label: names[0]?.name || parcelCells[0]?.topName || '(sin nombre)',
     })
   }
@@ -219,12 +255,17 @@ export const GRID_SIZE = 10
 export const CELL_PX = 48
 export const GRID_PX = GRID_SIZE * CELL_PX
 export const AXIS_MARGIN = 44
-export const SVG_SIZE = GRID_PX + AXIS_MARGIN * 2
+export const BOTTOM_MARGIN = 60
+export const SVG_WIDTH = GRID_PX + AXIS_MARGIN + 24
+export const SVG_HEIGHT = GRID_PX + AXIS_MARGIN + BOTTOM_MARGIN
+// Compatibilidad por si algún import antiguo usa SVG_SIZE.
+export const SVG_SIZE = SVG_WIDTH
 
 // Convierte coordenada de cuadrante (x,y) a esquina superior izquierda de la celda en SVG.
 export function cellToSvgRect(x, y) {
   const colIndex = x < 0 ? x + 5 : x + 4 // -5..-1 => 0..4, 1..5 => 5..9
-  const rowIndex = y > 0 ? 5 - y : 6 + (-y - 1) // 5..1 => 0..4, -1..-5 => 5..9
+  // Filas de arriba a abajo: y=5 -> 0, ..., y=1 -> 4, y=-1 -> 5, ..., y=-5 -> 9
+  const rowIndex = y > 0 ? 5 - y : 4 - y
   return {
     x: AXIS_MARGIN + colIndex * CELL_PX,
     y: AXIS_MARGIN + rowIndex * CELL_PX,

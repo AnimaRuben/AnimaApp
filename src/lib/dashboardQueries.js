@@ -13,7 +13,7 @@ export async function fetchDashboardProfiles() {
 export async function fetchDashboardRecords(selectedUserId) {
   let query = supabase
     .from('emotion_records')
-    .select('id, user_id, created_at, valence, valence_intensity, activation, activation_intensity, feeling_word')
+    .select('id, user_id, created_at, valence, valence_intensity, activation, activation_intensity, feeling_word, description')
     .order('created_at', { ascending: true })
 
   if (selectedUserId && selectedUserId !== 'all') {

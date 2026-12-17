@@ -1,9 +1,11 @@
 import { memo } from 'react'
 import {
   AXIS_MARGIN,
+  BOTTOM_MARGIN,
   CELL_PX,
   GRID_PX,
-  SVG_SIZE,
+  SVG_HEIGHT,
+  SVG_WIDTH,
   cellFill,
   cellToSvgRect,
   parcelCentroid,
@@ -62,7 +64,7 @@ function QuadrantChartBase({
     <div className="quadrant-chart-wrap">
       <svg
         className="quadrant-chart"
-        viewBox={`0 0 ${SVG_SIZE} ${SVG_SIZE}`}
+        viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
         role="img"
         aria-label="Diagrama de cuadrantes de valencia y activación"
       >
@@ -253,7 +255,7 @@ function QuadrantChartBase({
         })}
 
         {/* Títulos de ejes */}
-        <text x={AXIS_MARGIN + GRID_PX / 2} y={SVG_SIZE - 6} textAnchor="middle" className="q-axis-title">
+        <text x={AXIS_MARGIN + GRID_PX / 2} y={AXIS_MARGIN + GRID_PX + 38} textAnchor="middle" className="q-axis-title">
           Valencia (desagradable ← | → agradable)
         </text>
         <text
@@ -263,7 +265,7 @@ function QuadrantChartBase({
           className="q-axis-title"
           transform={`rotate(-90 14 ${AXIS_MARGIN + GRID_PX / 2})`}
         >
-          Activación (desactiva ← | → activa)
+          Activación (desactiva ↓ | ↑ activa)
         </text>
 
         {/* Etiquetas de cuadrantes */}

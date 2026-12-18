@@ -15,7 +15,7 @@ function formatDayLabel(dateKey) {
 }
 
 export default function PanelQuadrants({ records }) {
-  const { range, invertSelection, selectedUserId } = useDashboard()
+  const { range, invertSelection, selection: dashboardSelection } = useDashboard()
   const [parcelMode, setParcelMode] = useState(false)
   const [viewDay, setViewDay] = useState('all')
   const [hoveredKey, setHoveredKey] = useState(null)
@@ -24,14 +24,14 @@ export default function PanelQuadrants({ records }) {
   const cacheRef = useRef({})
   const requestRef = useRef(0)
 
-  // Reset de UI cuando cambia el usuario.
+  // Reset de UI cuando cambia la selección de usuario/grupo.
   useEffect(() => {
     setViewDay('all')
     setSelection(null)
     setHoveredKey(null)
     setSensationsCache({})
     cacheRef.current = {}
-  }, [selectedUserId])
+  }, [dashboardSelection])
 
   const dailyIndex = useMemo(() => buildDailyQuadrantIndex(records), [records])
 

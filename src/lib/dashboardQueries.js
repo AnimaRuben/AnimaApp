@@ -10,14 +10,23 @@ export async function fetchDashboardProfiles() {
   return data || []
 }
 
-export async function fetchDashboardRecords(selectedUserId) {
+export async function fetchDashboardRecords(selection) {
+  // selection: 'all' | userId | {type:'all'|'user'|'group', userId?, userIds?}
   let query = supabase
     .from('emotion_records')
     .select('id, user_id, created_at, valence, valence_intensity, activation, activation_intensity, feeling_word, description')
     .order('created_at', { ascending: true })
 
-  if (selectedUserId && selectedUserId !== 'all') {
-    query = query.eq('user_id', selectedUserId)
+  if (selection && typeof selection === 'object') {
+    if (selection.type === 'user' && selection.userId) {
+      query = query.eq('user_id', selection.userId)
+    } else if (selection.type === 'group') {
+      const ids = Array.isArray(selection.userIds) ? selection.userIds.filter(Boolean) : []
+      if (ids.length === 0) return []
+      query = query.in('user_id', ids)
+    }
+  } else if (selection && selection !== 'all') {
+    query = query.eq('user_id', selection)
   }
 
   const { data, error } = await query
@@ -45,3 +54,47 @@ export async function fetchBodySensationsByRecordIds(recordIds) {
 
   return results
 }
+
+export async function fetchRulerDissonances(selection) {
+  let query = supabase
+    .from('ruler_dissonances')
+    .select('*')
+    .order('created_at', { ascending: false })
+
+  if (selection && typeof selection === 'object') {
+    if (selection.type === 'user' && selection.userId) {
+      query = query.eq('user_id', selection.userId)
+    } else if (selection.type === 'group') {
+      const ids = Array.isArray(selection.userIds) ? selection.userIds.filter(Boolean) : []
+      if (ids.length === 0) return []
+      query = query.in('user_id', ids)
+    }
+  } else if (selection && selection !== 'all') {
+    query = query.eq('user_id', selection)
+  }
+
+  const { data, error } = await query
+  if (error) throw error
+  return data || []
+}
+
+export async function confirmRulerDissonance(payload) {
+  const { data, error } = await supabase
+    .from('ruler_dissonances')
+    .upsert(payload, { onConflict: 'record_id' })
+    .select('*')
+    .single()
+
+  if (error) throw error
+  return data
+}
+
+export async function deleteRulerDissonance(id) {
+  const { error } = await supabase
+    .from('ruler_dissonances')
+    .delete()
+    .eq('id', id)
+
+  if (error) throw error
+}
+

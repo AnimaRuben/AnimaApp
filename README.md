@@ -150,3 +150,28 @@ where email = 'tu-correo@ejemplo.com';
 ## Datos y permisos
 - Consulta `emotion_records` y `body_sensations` con el cliente Supabase autenticado (RLS). No usa `service_role`.
 - Requiere que el SQL de admin (`supabase/phase2a_admin_access.sql`) esté aplicado para que el admin pueda leer datos de todos los usuarios.
+# Fase 2C: panel 3 + exportar PDF + grupo de usuarios
+## SQL (obligatorio para disonancias confirmadas)
+Ejecuta manualmente en Supabase SQL Editor el archivo:
+- `supabase/phase2c_ruler_dissonances.sql`
+
+Es idempotente. Requiere que ya exista `public.is_admin()` (de `phase2a_admin_access.sql`).
+
+## Panel 3
+- Detecta disonancias automáticamente comparando `feeling_word` con `src/lib/rulerDictionary.js` (normalización morfológica).
+- Casos: palabra no existe en diccionario, o existe pero en cuadrante distinto al marcado por el usuario.
+- El admin revisa y confirma manualmente; la confirmación se guarda en `ruler_dissonances`.
+- Muestra también divisiones (mismo nombre en varias casillas) y solapamientos (varios nombres en una misma casilla).
+- Todo respeta el usuario/grupo y el rango de la barra de tiempo.
+
+## Análisis por grupo
+- Selector: Todos / Un usuario / Seleccionar grupo (checkboxes + Aplicar grupo).
+- El grupo se agrega como un único conjunto de registros en paneles 1, 2 y 3.
+
+## Exportar PDF
+- Botón "Exportar PDF" en el panel de control.
+- Incluye: usuario/grupo, rango, histograma (Panel 1), cuadrantes sin parcelas y con parcelas, detalle por casilla/parcela (nombres, sensaciones, descripciones), disonancias confirmadas, divisiones y solapamientos.
+- Usa el resumen del periodo seleccionado por la barra de tiempo.
+
+## Nota
+- Las consultas usan el cliente Supabase autenticado (RLS). No se usa `service_role`.

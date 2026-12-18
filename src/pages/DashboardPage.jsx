@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Layout from '../components/Layout'
 import DashboardEmptyState from '../components/dashboard/DashboardEmptyState'
 import PanelRecordsTimeline from '../components/dashboard/PanelRecordsTimeline'
 import PanelQuadrants from '../components/dashboard/PanelQuadrants'
+import PanelDissonances from '../components/dashboard/PanelDissonances'
+import ExportPdfButton from '../components/dashboard/ExportPdfButton'
 import TimeBar from '../components/dashboard/TimeBar'
 import UserSelector from '../components/dashboard/UserSelector'
 import { useDashboard } from '../components/dashboard/DashboardProvider'
-import { fetchDashboardProfiles, fetchDashboardRecords } from '../lib/dashboardQueries'
+import { useAuth } from '../context/AuthContext'
+import { fetchDashboardProfiles, fetchDashboardRecords, fetchRulerDissonances } from '../lib/dashboardQueries'
 import {
   buildDailySeries,
   buildHourStats,
@@ -16,36 +19,76 @@ import {
   normalizeRecords,
 } from '../lib/dashboardData'
 
+function getSelectionLabel(selection, profiles) {
+  if (!selection || selection.type === 'all') return 'Todos los usuarios'
+  if (selection.type === 'user') {
+    const p = profiles.find((x) => x.id === selection.userId)
+    return p?.email || selection.userId || 'Usuario'
+  }
+  if (selection.type === 'group') {
+    const emails = (selection.userIds || []).map((id) => profiles.find((p) => p.id === id)?.email || id)
+    return emails.length ? `Grupo: ${emails.join(', ')}` : 'Grupo (sin usuarios)'
+  }
+  return 'Selección'
+}
+
 export default function DashboardPage() {
-  const { selectedUserId, setSelectedUserId, range, setRange, invertSelection } = useDashboard()
+  const { user } = useAuth()
+  const { selection, selectAll, selectUser, selectGroup, range, setRange, invertSelection } = useDashboard()
 
   const [profiles, setProfiles] = useState([])
   const [records, setRecords] = useState([])
+  const [dissonances, setDissonances] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  const [dissonancesError, setDissonancesError] = useState('')
+
+  const panel1Ref = useRef(null)
 
   const load = useCallback(async () => {
     setLoading(true)
     setError('')
+    setDissonancesError('')
     try {
       const [profilesData, recordsData] = await Promise.all([
         fetchDashboardProfiles(),
-        fetchDashboardRecords(selectedUserId),
+        fetchDashboardRecords(selection),
       ])
       setProfiles(profilesData)
       setRecords(recordsData)
+
+      try {
+        const diss = await fetchRulerDissonances(selection)
+        setDissonances(diss)
+      } catch (dissErr) {
+        console.error(dissErr)
+        // No bloquea el panel si falta la tabla SQL; se muestra aviso en Panel 3.
+        setDissonances([])
+        setDissonancesError(dissErr?.message || 'No se pudieron cargar las disonancias confirmadas.')
+      }
     } catch (err) {
       console.error(err)
       setError(err?.message || 'No se pudieron cargar los datos del panel.')
     } finally {
       setLoading(false)
     }
-  }, [selectedUserId, reloadKey])
+  }, [selection, reloadKey])
 
   useEffect(() => {
     load()
   }, [load])
+
+  const reloadDissonances = useCallback(async () => {
+    try {
+      setDissonancesError('')
+      const diss = await fetchRulerDissonances(selection)
+      setDissonances(diss)
+    } catch (err) {
+      console.error(err)
+      setDissonancesError(err?.message || 'No se pudieron cargar las disonancias confirmadas.')
+    }
+  }, [selection])
 
   const profilesById = useMemo(() => {
     const map = new Map()
@@ -75,14 +118,41 @@ export default function DashboardPage() {
   const weeklySeries = useMemo(() => buildWeeklySeries(filteredRecords), [filteredRecords])
   const hourStats = useMemo(() => buildHourStats(filteredRecords), [filteredRecords])
 
+  const selectionLabel = useMemo(() => getSelectionLabel(selection, profiles), [selection, profiles])
+  const isGroupEmpty = selection?.type === 'group' && (!selection.userIds || selection.userIds.length === 0)
+
   return (
     <Layout title="Panel de control">
       <p className="muted intro-text">
-        Analiza los registros por usuario y selecciona un rango en la barra de tiempo.
+        Analiza los registros por usuario o grupo y selecciona un rango en la barra de tiempo.
       </p>
 
       <section className="card dashboard-controls">
-        <UserSelector profiles={profiles} selectedUserId={selectedUserId} onChange={setSelectedUserId} />
+        <div className="dashboard-controls-top">
+          <UserSelector
+            profiles={profiles}
+            selection={selection}
+            onSelectAll={selectAll}
+            onSelectUser={selectUser}
+            onSelectGroup={selectGroup}
+          />
+          <div className="dashboard-actions">
+            <ExportPdfButton
+              disabled={loading || !!error || filteredRecords.length === 0}
+              selectionLabel={selectionLabel}
+              selection={selection}
+              profiles={profiles}
+              range={range}
+              invertSelection={invertSelection}
+              filteredRecords={filteredRecords}
+              filteredDailySeries={filteredDailySeries}
+              weeklySeries={weeklySeries}
+              hourStats={hourStats}
+              dissonances={dissonances}
+              panel1Ref={panel1Ref}
+            />
+          </div>
+        </div>
       </section>
 
       {error ? (
@@ -92,22 +162,35 @@ export default function DashboardPage() {
         />
       ) : loading ? (
         <DashboardEmptyState loading={true} />
+      ) : isGroupEmpty ? (
+        <DashboardEmptyState message="Selecciona al menos un usuario en el grupo y pulsa “Aplicar grupo”." />
       ) : records.length === 0 ? (
-        <DashboardEmptyState message="Este usuario todavía no tiene registros." />
+        <DashboardEmptyState message="No hay registros para la selección actual." />
       ) : (
         <>
           <section className="card dashboard-timebar-card">
             <TimeBar dailySeries={fullDailySeries} loading={false} />
           </section>
 
-          <PanelRecordsTimeline
-            dailySeries={filteredDailySeries}
-            weeklySeries={weeklySeries}
-            hourStats={hourStats}
-            recordCount={filteredRecords.length}
-          />
+          <div ref={panel1Ref}>
+            <PanelRecordsTimeline
+              dailySeries={filteredDailySeries}
+              weeklySeries={weeklySeries}
+              hourStats={hourStats}
+              recordCount={filteredRecords.length}
+            />
+          </div>
 
           <PanelQuadrants records={filteredRecords} />
+
+          <PanelDissonances
+            records={filteredRecords}
+            selection={selection}
+            dissonances={dissonances}
+            dissonancesError={dissonancesError}
+            adminUserId={user?.id || null}
+            onDissonanceConfirmed={reloadDissonances}
+          />
         </>
       )}
     </Layout>

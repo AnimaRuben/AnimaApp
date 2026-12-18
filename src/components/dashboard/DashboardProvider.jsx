@@ -3,14 +3,35 @@ import { createContext, useContext, useMemo, useState } from 'react'
 const DashboardContext = createContext(null)
 
 export function DashboardProvider({ children }) {
-  const [selectedUserId, setSelectedUserIdState] = useState('all')
+  const [selection, setSelectionState] = useState({ type: 'all' }) // {type:'all'} | {type:'user', userId} | {type:'group', userIds:[]}
   const [range, setRangeState] = useState(null)
   const [invertSelection, setInvertSelection] = useState(false)
 
-  const setSelectedUserId = (userId) => {
-    setSelectedUserIdState(userId)
+  const resetRangeState = () => {
     setRangeState(null)
     setInvertSelection(false)
+  }
+
+  const setSelection = (nextSelection) => {
+    setSelectionState(nextSelection)
+    resetRangeState()
+  }
+
+  const selectAll = () => setSelection({ type: 'all' })
+  const selectUser = (userId) => setSelection({ type: 'user', userId })
+  const selectGroup = (userIds) => setSelection({ type: 'group', userIds: Array.from(new Set(userIds || [])) })
+
+  // Compatibilidad: algunos componentes esperan selectedUserId.
+  const selectedUserId = selection.type === 'user'
+    ? selection.userId
+    : selection.type === 'all'
+      ? 'all'
+      : 'group'
+  const selectedGroupIds = selection.type === 'group' ? selection.userIds : []
+
+  const setSelectedUserId = (userId) => {
+    if (userId === 'all') selectAll()
+    else selectUser(userId)
   }
 
   const setRange = (newRange) => {
@@ -18,8 +39,7 @@ export function DashboardProvider({ children }) {
   }
 
   const resetRange = () => {
-    setRangeState(null)
-    setInvertSelection(false)
+    resetRangeState()
   }
 
   const toggleInvertSelection = () => {
@@ -28,7 +48,13 @@ export function DashboardProvider({ children }) {
 
   const value = useMemo(
     () => ({
+      selection,
+      setSelection,
+      selectAll,
+      selectUser,
+      selectGroup,
       selectedUserId,
+      selectedGroupIds,
       setSelectedUserId,
       range,
       setRange,
@@ -36,7 +62,7 @@ export function DashboardProvider({ children }) {
       toggleInvertSelection,
       resetRange,
     }),
-    [selectedUserId, range, invertSelection]
+    [selection, range, invertSelection]
   )
 
   return <DashboardContext.Provider value={value}>{children}</DashboardContext.Provider>
@@ -47,3 +73,4 @@ export function useDashboard() {
   if (!ctx) throw new Error('useDashboard debe usarse dentro de DashboardProvider')
   return ctx
 }
+

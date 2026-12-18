@@ -2,6 +2,8 @@
 
 Aplicación web progresiva (PWA) para registrar estados emocionales. Guarda los datos en Supabase (PostgreSQL + Auth) con seguridad por filas (RLS).
 
+> Documentación técnica de arquitectura y mantenimiento: [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+
 ## Stack
 
 - **Frontend:** React + Vite (JavaScript)

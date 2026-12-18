@@ -1,10 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import {
   addRulerDictionaryWord,
   confirmRulerDissonance,
   deleteRulerDissonance,
 } from '../../lib/dashboardQueries'
-import { buildDivisions, buildOverlaps, detectDissonances } from '../../lib/panel3Data'
 import { getQuadrantOptions, quadrantLabelFromValues } from '../../lib/rulerDictionary'
 
 const QUADRANT_OPTIONS = getQuadrantOptions()
@@ -212,11 +211,9 @@ function DissonanceItem({ item, adminUserId, onConfirmed, onDictionaryAdded, bus
 }
 
 export default function PanelDissonances({
-  records,
+  stats,
   selection,
-  dissonances,
   dissonancesError,
-  dictionaryAdditions,
   dictionaryError,
   adminUserId,
   onDissonanceConfirmed,
@@ -225,12 +222,13 @@ export default function PanelDissonances({
   const [busyId, setBusyId] = useState(null)
   const [deleteError, setDeleteError] = useState('')
 
-  const { pending, confirmedInRange, confirmedAllLoaded } = useMemo(
-    () => detectDissonances(records, dissonances, dictionaryAdditions),
-    [records, dissonances, dictionaryAdditions]
-  )
-  const divisions = useMemo(() => buildDivisions(records), [records])
-  const overlaps = useMemo(() => buildOverlaps(records), [records])
+  const {
+    pending = [],
+    confirmedInRange = [],
+    confirmedAllLoaded = [],
+    divisions = [],
+    overlaps = [],
+  } = stats || {}
 
   const showUser = selection?.type !== 'user'
 

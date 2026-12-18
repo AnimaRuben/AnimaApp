@@ -7,6 +7,7 @@ import PanelDissonances from '../components/dashboard/PanelDissonances'
 import ExportPdfButton from '../components/dashboard/ExportPdfButton'
 import TimeBar from '../components/dashboard/TimeBar'
 import UserSelector from '../components/dashboard/UserSelector'
+import AlertsSection from '../components/dashboard/AlertsSection'
 import { useDashboard } from '../components/dashboard/DashboardProvider'
 import { useAuth } from '../context/AuthContext'
 import {
@@ -23,6 +24,9 @@ import {
   getFullRange,
   normalizeRecords,
 } from '../lib/dashboardData'
+import { buildQuadrantCells, buildParcels } from '../lib/quadrantData'
+import { buildDivisions, buildOverlaps, detectDissonances } from '../lib/panel3Data'
+import { buildPanel1Alerts, buildPanel2Alerts, buildPanel3Alerts } from '../lib/alertsData'
 
 function getSelectionLabel(selection, profiles) {
   if (!selection || selection.type === 'all') return 'Todos los usuarios'
@@ -50,6 +54,12 @@ export default function DashboardPage() {
   const [reloadKey, setReloadKey] = useState(0)
   const [dissonancesError, setDissonancesError] = useState('')
   const [dictionaryError, setDictionaryError] = useState('')
+  const [openAlerts, setOpenAlerts] = useState({ panel1: false, panel2: false, panel3: false })
+  const [alertsVersion, setAlertsVersion] = useState(0)
+
+  const toggleAlerts = useCallback((panelId) => {
+    setOpenAlerts((prev) => ({ ...prev, [panelId]: !prev[panelId] }))
+  }, [])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -138,6 +148,39 @@ export default function DashboardPage() {
   const weeklySeries = useMemo(() => buildWeeklySeries(filteredRecords), [filteredRecords])
   const hourStats = useMemo(() => buildHourStats(filteredRecords), [filteredRecords])
 
+  const panel2Summary = useMemo(() => {
+    const { cells } = buildQuadrantCells(filteredRecords)
+    const parcels = buildParcels(cells, 3)
+    return { cells, parcels }
+  }, [filteredRecords])
+
+  const panel3Stats = useMemo(() => ({
+    ...detectDissonances(filteredRecords, dissonances, dictionaryAdditions),
+    divisions: buildDivisions(filteredRecords),
+    overlaps: buildOverlaps(filteredRecords),
+    records: filteredRecords,
+  }), [filteredRecords, dissonances, dictionaryAdditions])
+
+  const panel1Alerts = useMemo(
+    () => buildPanel1Alerts({
+      records: filteredRecords,
+      dailySeries: filteredDailySeries,
+      weeklySeries,
+      hourStats,
+    }),
+    [filteredRecords, filteredDailySeries, weeklySeries, hourStats, alertsVersion]
+  )
+
+  const panel2Alerts = useMemo(
+    () => buildPanel2Alerts({ records: filteredRecords, summary: panel2Summary }),
+    [filteredRecords, panel2Summary, alertsVersion]
+  )
+
+  const panel3Alerts = useMemo(
+    () => buildPanel3Alerts(panel3Stats),
+    [panel3Stats, alertsVersion]
+  )
+
   const selectionLabel = useMemo(() => getSelectionLabel(selection, profiles), [selection, profiles])
   const isGroupEmpty = selection?.type === 'group' && (!selection.userIds || selection.userIds.length === 0)
 
@@ -189,6 +232,15 @@ export default function DashboardPage() {
         <>
           <section className="card dashboard-timebar-card">
             <TimeBar dailySeries={fullDailySeries} loading={false} />
+            <div className="alerts-recalculate-row">
+              <button
+                type="button"
+                className="btn-secondary small"
+                onClick={() => setAlertsVersion((version) => version + 1)}
+              >
+                Recalcular
+              </button>
+            </div>
           </section>
 
           <PanelRecordsTimeline
@@ -197,11 +249,23 @@ export default function DashboardPage() {
             hourStats={hourStats}
             recordCount={filteredRecords.length}
           />
+          <AlertsSection
+            id="panel1"
+            alerts={panel1Alerts}
+            open={openAlerts.panel1}
+            onToggle={() => toggleAlerts('panel1')}
+          />
 
           <PanelQuadrants records={filteredRecords} />
+          <AlertsSection
+            id="panel2"
+            alerts={panel2Alerts}
+            open={openAlerts.panel2}
+            onToggle={() => toggleAlerts('panel2')}
+          />
 
           <PanelDissonances
-            records={filteredRecords}
+            stats={panel3Stats}
             selection={selection}
             dissonances={dissonances}
             dissonancesError={dissonancesError}
@@ -210,6 +274,12 @@ export default function DashboardPage() {
             adminUserId={user?.id || null}
             onDissonanceConfirmed={reloadDissonances}
             onDictionaryAdded={reloadDictionary}
+          />
+          <AlertsSection
+            id="panel3"
+            alerts={panel3Alerts}
+            open={openAlerts.panel3}
+            onToggle={() => toggleAlerts('panel3')}
           />
         </>
       )}

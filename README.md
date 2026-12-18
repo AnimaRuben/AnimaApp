@@ -192,3 +192,20 @@ Idempotente. Requiere `public.is_admin()` de `phase2a_admin_access.sql`.
 - Panel 1 se dibuja como histograma vectorial a tamaño completo (día, semana y franjas horarias).
 - Cada diagrama de cuadrantes (sin/con parcelas) ocupa una página propia.
 - Detalle por casilla/parcela con fuente mayor y más espacio.
+
+# Fase final: automatización de búsquedas (alertas)
+## SQL
+No requiere SQL nuevo. Usa los datos ya cargados en el panel (registros, disonancias, diccionario compartido).
+
+## Qué hace
+- Debajo de cada panel aparece el botón **Alertas (n)**; las tarjetas están ocultas por defecto.
+- Cada tarjeta muestra un hallazgo informativo. No es clicable y no navega a otra pantalla.
+- Si un hallazgo no se puede calcular con los datos disponibles, se muestra igual pero con `*` al final.
+- Si ningún hallazgo se puede calcular, aparece **Sin datos suficientes para generar alertas.**
+- El botón **Recalcular** está debajo de la barra de tiempo. Fuerza el recálculo sin recargar Supabase ni cambiar el estado abierto/cerrado de las listas.
+
+## Cálculo
+- Panel 1: inactividad, hiperactividad, hora moda, segunda hora, franjas sin registros, racha, día con más/menos registros, tendencia semanal, concentración horaria y fin de semana.
+- Panel 2: cuadrante dominante/vacío, casillas, diversidad, concentración y parcelas.
+- Panel 3: disonancias pendientes/confirmadas, tipo más frecuente, divisiones, solapamientos y palabras.
+- Todo respeta el usuario/grupo, el rango y “Invertir selección” de la barra de tiempo.

@@ -64,16 +64,22 @@ function toCsv(rows, columns) {
   return `\uFEFFsep=,\r\n${[header, ...lines].join('\r\n')}`
 }
 
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
 function downloadBlob(content, mimeType, filename) {
   const blob = new Blob([content], { type: mimeType })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
   link.download = filename
+  link.rel = 'noopener'
   document.body.appendChild(link)
   link.click()
   document.body.removeChild(link)
-  URL.revokeObjectURL(url)
+  // Revocar después de un margen para no cortar la descarga en curso.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 function pickColumns(rows, columns) {
@@ -252,11 +258,15 @@ export async function exportDashboardCsv(params) {
     },
   ]
 
-  for (const file of files) {
+  for (let i = 0; i < files.length; i += 1) {
+    const file = files[i]
     downloadBlob(
       toCsv(file.rows, file.columns),
       'text/csv;charset=utf-8',
       buildFileName(params.selectionLabel, file.suffix, 'csv')
     )
+    // Pequeño retraso entre descargas para evitar que el navegador bloquee
+    // las últimas (especialmente el primer archivo, que era el que se perdía).
+    if (i < files.length - 1) await delay(250)
   }
 }

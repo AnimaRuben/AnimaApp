@@ -370,3 +370,12 @@ npm run dev -- --host
 - CSV: varios archivos (registros, sensaciones, alertas, disonancias confirmadas, divisiones, solapamientos).
 - Las alertas se exportan completas con `insufficient_data`; disonancias confirmadas limitadas al rango (`confirmedInRange`).
 - Sin SQL nuevo ni cambios en el cálculo de métricas.
+
+## Mejora 3.4 (comparacion)
+
+
+### Mejora 3.4 (comparacion entre grupos)
+- Selector con modo Comparar (A/B), cada lado: all/user/group. Estado en DashboardContext (selection.type='compare').
+- DashboardPage calcula dos pipelines independientes (A/B) reutilizando queries y funciones puras existentes; rango comun.
+- Panel 1 comparativo superpone series (diario/semanal/evolucion) y muestra horas lado a lado; Panel 2/3 se renderizan dos veces.
+- Exportacion comparativa: PDF duplicado por lado; JSON {mode:"comparison",range,a,b}; CSV ZIP con comparison_side/comparison_label.

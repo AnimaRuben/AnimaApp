@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { exportDashboardPdf } from '../../lib/pdfExport'
+import { exportDashboardComparisonPdf, exportDashboardPdf } from '../../lib/pdfExport'
 
 export default function ExportPdfButton({
   disabled,
@@ -12,6 +12,8 @@ export default function ExportPdfButton({
   weeklyEvolution,
   hourStats,
   dissonances,
+  compareMode = false,
+  comparePayload = null,
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -20,17 +22,25 @@ export default function ExportPdfButton({
     setError('')
     setBusy(true)
     try {
-      await exportDashboardPdf({
-        selectionLabel,
-        range,
-        invertSelection,
-        filteredRecords,
-        filteredDailySeries,
-        weeklySeries,
-        weeklyEvolution,
-        hourStats,
-        dissonances,
-      })
+      if (compareMode && comparePayload) {
+        await exportDashboardComparisonPdf({
+          range,
+          invertSelection,
+          ...comparePayload,
+        })
+      } else {
+        await exportDashboardPdf({
+          selectionLabel,
+          range,
+          invertSelection,
+          filteredRecords,
+          filteredDailySeries,
+          weeklySeries,
+          weeklyEvolution,
+          hourStats,
+          dissonances,
+        })
+      }
     } catch (err) {
       console.error(err)
       setError(err?.message || 'No se pudo generar el PDF.')

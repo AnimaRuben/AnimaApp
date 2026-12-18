@@ -235,3 +235,17 @@ No requiere SQL nuevo.
 - Agrupación semanal por `weekStart` (lunes local según `profiles.timezone`), respetando usuario/grupo, rango y “Invertir selección”.
 - Eje Y de −5 a +5, dos líneas (azul = valencia, naranja = activación), tooltip con ambos valores y leyenda.
 - El mismo gráfico se incluye en el PDF, dibujado con vectores de jsPDF junto al resto del Panel 1.
+
+
+# Mejora 3.4: comparacion entre grupos
+## SQL
+No requiere SQL nuevo.
+
+## Que hace
+- En /panel, el selector incluye modo **Comparar** con dos lados (A y B).
+- Cada lado puede ser Todos, un usuario o un grupo; el rango de tiempo y "Invertir seleccion" se aplican a ambos.
+- Se muestran metricas clave A/B y los Paneles 1/2/3 duplicados por lado (con alertas por lado).
+- Exportar PDF/CSV/JSON funciona en modo comparacion:
+  - PDF: informe con resumen A/B y secciones por lado.
+  - JSON: un unico archivo con estructura { mode: "comparison", range, a: {...}, b: {...} }.
+  - CSV: un unico ZIP con los mismos CSV e incluye columnas comparison_side y comparison_label.

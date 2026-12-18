@@ -265,3 +265,124 @@ export async function exportDashboardCsv(params) {
 
   downloadBlob(zipBlob, 'application/zip', buildFileName(params.selectionLabel, 'datos', 'zip'))
 }
+
+
+function withSide(side, sideLabel, rows) {
+  return (rows || []).map((row) => ({ comparison_side: side, comparison_label: sideLabel, ...row }))
+}
+
+export async function exportDashboardComparisonJson({ range, invertSelection, profiles, labelA, labelB, sideA, sideB }) {
+  const [a, b] = await Promise.all([
+    buildExportData({
+      selectionLabel: sideA.selectionLabel,
+      selection: sideA.selection,
+      profiles,
+      range,
+      invertSelection,
+      filteredRecords: sideA.filteredRecords,
+      panel1Alerts: sideA.panel1Alerts,
+      panel2Alerts: sideA.panel2Alerts,
+      panel3Alerts: sideA.panel3Alerts,
+      panel3Stats: sideA.panel3Stats,
+    }),
+    buildExportData({
+      selectionLabel: sideB.selectionLabel,
+      selection: sideB.selection,
+      profiles,
+      range,
+      invertSelection,
+      filteredRecords: sideB.filteredRecords,
+      panel1Alerts: sideB.panel1Alerts,
+      panel2Alerts: sideB.panel2Alerts,
+      panel3Alerts: sideB.panel3Alerts,
+      panel3Stats: sideB.panel3Stats,
+    }),
+  ])
+
+  const data = {
+    exported_at: new Date().toISOString(),
+    mode: 'comparison',
+    range: formatRange(range, invertSelection),
+    a: { label: labelA, ...a },
+    b: { label: labelB, ...b },
+  }
+  const json = JSON.stringify(data, null, 2)
+  downloadBlob(json, 'application/json;charset=utf-8', buildFileName(`comparacion_${labelA}_vs_${labelB}`, 'datos', 'json'))
+}
+
+export async function exportDashboardComparisonCsv({ range, invertSelection, profiles, labelA, labelB, sideA, sideB }) {
+  const [a, b] = await Promise.all([
+    buildExportData({
+      selectionLabel: sideA.selectionLabel,
+      selection: sideA.selection,
+      profiles,
+      range,
+      invertSelection,
+      filteredRecords: sideA.filteredRecords,
+      panel1Alerts: sideA.panel1Alerts,
+      panel2Alerts: sideA.panel2Alerts,
+      panel3Alerts: sideA.panel3Alerts,
+      panel3Stats: sideA.panel3Stats,
+    }),
+    buildExportData({
+      selectionLabel: sideB.selectionLabel,
+      selection: sideB.selection,
+      profiles,
+      range,
+      invertSelection,
+      filteredRecords: sideB.filteredRecords,
+      panel1Alerts: sideB.panel1Alerts,
+      panel2Alerts: sideB.panel2Alerts,
+      panel3Alerts: sideB.panel3Alerts,
+      panel3Stats: sideB.panel3Stats,
+    }),
+  ])
+
+  const files = [
+    {
+      suffix: 'registros',
+      columns: ['comparison_side', 'comparison_label', ...RECORD_COLUMNS],
+      rows: [...withSide('A', labelA, a.records), ...withSide('B', labelB, b.records)],
+    },
+    {
+      suffix: 'sensaciones_corporales',
+      columns: ['comparison_side', 'comparison_label', ...SENSATION_COLUMNS],
+      rows: [...withSide('A', labelA, a.body_sensations), ...withSide('B', labelB, b.body_sensations)],
+    },
+    {
+      suffix: 'alertas',
+      columns: ['comparison_side', 'comparison_label', 'panel', 'title', 'description', 'insufficient_data'],
+      rows: [...withSide('A', labelA, a.alerts), ...withSide('B', labelB, b.alerts)],
+    },
+    {
+      suffix: 'disonancias_confirmadas',
+      columns: ['comparison_side', 'comparison_label', 'record_id', 'user_id', 'feeling_word', 'user_valence', 'user_activation', 'expected_valence', 'expected_activation', 'detection_type', 'created_at'],
+      rows: [...withSide('A', labelA, a.dissonances), ...withSide('B', labelB, b.dissonances)],
+    },
+    {
+      suffix: 'divisiones',
+      columns: ['comparison_side', 'comparison_label', 'name', 'total_count', 'location_count', 'locations'],
+      rows: [
+        ...withSide('A', labelA, a.divisions.map((d) => ({ ...d, locations: JSON.stringify(d.locations) }))),
+        ...withSide('B', labelB, b.divisions.map((d) => ({ ...d, locations: JSON.stringify(d.locations) }))),
+      ],
+    },
+    {
+      suffix: 'solapamientos',
+      columns: ['comparison_side', 'comparison_label', 'cell_label', 'quadrant', 'x', 'y', 'total_count', 'name_count', 'names'],
+      rows: [
+        ...withSide('A', labelA, a.overlaps.map((o) => ({ ...o, names: JSON.stringify(o.names) }))),
+        ...withSide('B', labelB, b.overlaps.map((o) => ({ ...o, names: JSON.stringify(o.names) }))),
+      ],
+    },
+  ]
+
+  const zipBlob = await downloadZip(
+    files.map((file) => ({
+      name: buildFileName(`comparacion_${labelA}_vs_${labelB}`, file.suffix, 'csv'),
+      input: toCsv(file.rows, file.columns),
+    }))
+  ).blob()
+
+  downloadBlob(zipBlob, 'application/zip', buildFileName(`comparacion_${labelA}_vs_${labelB}`, 'datos', 'zip'))
+}

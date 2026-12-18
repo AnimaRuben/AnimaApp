@@ -218,6 +218,8 @@ export default function PanelDissonances({
   adminUserId,
   onDissonanceConfirmed,
   onDictionaryAdded,
+  eyebrow = 'Panel 3',
+  title = 'Disonancias, divisiones y solapamientos',
 }) {
   const [busyId, setBusyId] = useState(null)
   const [deleteError, setDeleteError] = useState('')
@@ -247,8 +249,8 @@ export default function PanelDissonances({
     <section className="card panel-card">
       <div className="panel-header">
         <div>
-          <p className="eyebrow">Panel 3</p>
-          <h2 className="card-title">Disonancias, divisiones y solapamientos</h2>
+          <p className="eyebrow">{eyebrow}</p>
+          <h2 className="card-title">{title}</h2>
         </div>
         <div className="panel-meta">
           <span className="panel-meta-item">{pending.length} pendientes</span>

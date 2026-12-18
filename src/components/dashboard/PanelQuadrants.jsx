@@ -14,7 +14,11 @@ function formatDayLabel(dateKey) {
   }
 }
 
-export default function PanelQuadrants({ records }) {
+export default function PanelQuadrants({
+  records,
+  eyebrow = 'Panel 2',
+  title = 'Diagrama de cuadrantes y parcelas',
+}) {
   const { range, invertSelection, selection: dashboardSelection } = useDashboard()
   const [parcelMode, setParcelMode] = useState(false)
   const [viewDay, setViewDay] = useState('all')
@@ -133,8 +137,8 @@ export default function PanelQuadrants({ records }) {
     <section className="card panel-card">
       <div className="panel-header">
         <div>
-          <p className="eyebrow">Panel 2</p>
-          <h2 className="card-title">Diagrama de cuadrantes y parcelas</h2>
+          <p className="eyebrow">{eyebrow}</p>
+          <h2 className="card-title">{title}</h2>
         </div>
         <div className="panel-meta">
           <span className="panel-meta-item">{recordsForView.length} registros (vista)</span>

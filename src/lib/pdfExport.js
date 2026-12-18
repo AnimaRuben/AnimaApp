@@ -619,3 +619,198 @@ export async function exportDashboardPdf({
   const datePart = new Date().toISOString().slice(0, 10)
   doc.save(`informe_emocional_${name}_${datePart}.pdf`)
 }
+
+
+async function renderSideSection(doc, side, { label, range, invertSelection }) {
+  let y = MARGIN + 2
+  doc.addPage()
+  y = addTitle(doc, `Comparacion ${label}`, y, 16)
+  const rangeText = range?.startDateKey && range?.endDateKey
+    ? `${range.startDateKey} a ${range.endDateKey}`
+    : 'Todo el periodo'
+  const metaLines = [
+    `Lado: ${label}`,
+    `Usuario / seleccion: ${side.selectionLabel || '-'}`,
+    `Periodo analizado: ${rangeText}${invertSelection ? ' (seleccion invertida)' : ''}`,
+    `Registros incluidos: ${(side.filteredRecords || []).length}`,
+  ]
+  for (const line of metaLines) {
+    y = addParagraph(doc, line, y, { size: 10, color: [55, 60, 58], lineHeight: 5.5 })
+  }
+  y += 3
+
+  y = addTitle(doc, '1. Registros por dia', y, 13)
+  y = drawBarChart(doc, {
+    data: side.filteredDailySeries,
+    y,
+    height: 96,
+    labelKey: 'date',
+    valueKey: 'count',
+    labelFormatter: shortDateLabel,
+    inactiveKey: 'isInactive',
+  })
+  y += 5
+
+  y = addTitle(doc, 'Registros por semana', y, 12)
+  y = drawBarChart(doc, {
+    data: side.weeklySeries,
+    y,
+    height: 42,
+    labelKey: 'weekStart',
+    valueKey: 'count',
+    labelFormatter: shortDateLabel,
+    average: side.weeklySeries?.[0]?.average,
+    hyperKey: 'isHyperactive',
+  })
+  y += 5
+
+  y = addTitle(doc, 'Evolucion semanal (valencia y activacion)', y, 12)
+  y = drawEvolutionChart(doc, { data: side.weeklyEvolution, y, height: 56 })
+  y += 5
+
+  y = drawHourStats(doc, side.hourStats, y)
+
+  const { cells, maxCount } = buildQuadrantCells(side.filteredRecords || [])
+  const parcels = buildParcels(cells, 3)
+  const maxParcelCount = parcels.reduce((m, p) => Math.max(m, p.totalCount), 0)
+  const allRecordIds = (side.filteredRecords || []).map((r) => r.id).filter(Boolean)
+  let sensationsByRecordId = new Map()
+  try {
+    const sensations = await fetchBodySensationsByRecordIds(allRecordIds)
+    sensationsByRecordId = buildSensationsIndex(sensations)
+  } catch (err) {
+    console.error('Error cargando sensaciones para PDF:', err)
+  }
+
+  const cellItems = cells.map((c) => ({
+    ...c,
+    label: `${quadrantLabelFromValues(
+      c.x > 0 ? 'agradable' : 'desagradable',
+      c.y > 0 ? 'activa' : 'desactiva'
+    )} · casilla (${c.x > 0 ? '+' : ''}${c.x}, ${c.y > 0 ? '+' : ''}${c.y})`,
+  }))
+
+  let imgSinParcelas = null
+  try {
+    imgSinParcelas = await renderQuadrantToDataUrl({ cells, maxCount, parcels, maxParcelCount, parcelMode: false })
+  } catch (err) {
+    console.error('Error renderizando cuadrante sin parcelas:', err)
+  }
+  addDiagramPage(doc, {
+    dataUrl: imgSinParcelas,
+    title: `2. ${label} - Diagrama de cuadrantes (sin parcelas)`,
+    subtitle: 'Color segun el numero de registros por casilla. * indica varios nombres en la casilla.',
+    caption: `Comparacion lado ${label}.`,
+  })
+
+  y = MARGIN + 2
+  doc.addPage()
+  y = addTitle(doc, `Detalle por casilla (sin parcelas) · ${label}`, y, 15)
+  y = addCellOrParcelDetails(doc, cellItems, sensationsByRecordId, y, { mode: 'cell' })
+
+  let imgConParcelas = null
+  try {
+    imgConParcelas = await renderQuadrantToDataUrl({ cells, maxCount, parcels, maxParcelCount, parcelMode: true })
+  } catch (err) {
+    console.error('Error renderizando cuadrante con parcelas:', err)
+  }
+  addDiagramPage(doc, {
+    dataUrl: imgConParcelas,
+    title: `3. ${label} - Diagrama de cuadrantes (con parcelas)`,
+    subtitle: 'Casillas vecinas con nombres similares se muestran como una unica parcela.',
+    caption: `Comparacion lado ${label}.`,
+  })
+
+  y = MARGIN + 2
+  doc.addPage()
+  y = addTitle(doc, `Detalle por parcela · ${label}`, y, 15)
+  y = addCellOrParcelDetails(doc, parcels.map((p) => ({ ...p })), sensationsByRecordId, y, { mode: 'parcel' })
+
+  y = addTitle(doc, `4. ${label} - Disonancias confirmadas (RULER)`, y, 15)
+  const confirmed = Array.isArray(side.dissonances) ? side.dissonances : []
+  if (confirmed.length === 0) {
+    y = addParagraph(doc, 'No hay disonancias confirmadas.', y, { color: [100, 100, 100] })
+  } else {
+    for (const d of confirmed) {
+      y = addPageIfNeeded(doc, y, 16)
+      const line = `- "${d.feeling_word}" | Usuario: ${quadrantLabelFromValues(d.user_valence, d.user_activation)} | RULER esperado: ${quadrantLabelFromValues(d.expected_valence, d.expected_activation)} | Tipo: ${d.detection_type === 'missing_in_dictionary' ? 'no estaba en diccionario' : 'cuadrante distinto'} | ${formatDate(d.created_at)}`
+      y = addParagraph(doc, line, y, { indent: 18 })
+    }
+  }
+
+  y = addTitle(doc, `5. ${label} - Divisiones`, y, 15)
+  const divisions = buildDivisions(side.filteredRecords || [])
+  if (divisions.length === 0) {
+    y = addParagraph(doc, 'No se han detectado divisiones.', y, { color: [100, 100, 100] })
+  } else {
+    for (const d of divisions) {
+      y = addParagraph(doc, `- ${d.name} (${d.totalCount} registros, ${d.locationCount} ubicaciones)`, y, { indent: 18 })
+      for (const loc of d.locations) {
+        y = addParagraph(doc, `  · ${loc.quadrant} - valencia ${loc.valence} ${loc.valenceIntensity}, activacion ${loc.activation} ${loc.activationIntensity} (${loc.count})`, y, { indent: 24 })
+      }
+    }
+  }
+
+  y = addTitle(doc, `6. ${label} - Solapamientos`, y, 15)
+  const overlaps = buildOverlaps(side.filteredRecords || [])
+  if (overlaps.length === 0) {
+    y = addParagraph(doc, 'No se han detectado solapamientos.', y, { color: [100, 100, 100] })
+  } else {
+    for (const o of overlaps) {
+      y = addParagraph(doc, `- ${o.label} (${o.totalCount} registros, ${o.nameCount} nombres) - ${o.quadrant}`, y, { indent: 18 })
+      y = addParagraph(doc, `  Nombres: ${o.names.map((n) => `${n.name} (${n.count})`).join(', ')}`, y, { indent: 24 })
+    }
+  }
+}
+
+export async function exportDashboardComparisonPdf({ range, invertSelection, labelA, labelB, sideA, sideB }) {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+  const pageWidth = doc.internal.pageSize.getWidth()
+  let y = MARGIN + 2
+
+  y = addTitle(doc, 'Informe comparativo de registros emocionales', y, 17)
+  const rangeText = range?.startDateKey && range?.endDateKey
+    ? `${range.startDateKey} a ${range.endDateKey}`
+    : 'Todo el periodo'
+  const metaLines = [
+    'Comparacion: A vs B',
+    `A: ${labelA || '-'}`,
+    `B: ${labelB || '-'}`,
+    `Periodo analizado (comun): ${rangeText}${invertSelection ? ' (seleccion invertida)' : ''}`,
+    `Fecha de exportacion: ${formatDate(new Date())}`,
+  ]
+  for (const line of metaLines) {
+    y = addParagraph(doc, line, y, { size: 10, color: [55, 60, 58], lineHeight: 5.5 })
+  }
+
+  y += 4
+  y = addTitle(doc, 'Resumen comparativo', y, 14)
+  const rows = [
+    ['Registros', String(sideA.filteredRecords?.length || 0), String(sideB.filteredRecords?.length || 0)],
+    ['Disonancias confirmadas (rango)', String(sideA.panel3Stats?.confirmedInRange?.length || 0), String(sideB.panel3Stats?.confirmedInRange?.length || 0)],
+    ['Pendientes', String(sideA.panel3Stats?.pending?.length || 0), String(sideB.panel3Stats?.pending?.length || 0)],
+    ['Divisiones', String(sideA.panel3Stats?.divisions?.length || 0), String(sideB.panel3Stats?.divisions?.length || 0)],
+    ['Solapamientos', String(sideA.panel3Stats?.overlaps?.length || 0), String(sideB.panel3Stats?.overlaps?.length || 0)],
+  ]
+  y = addParagraph(doc, 'Metrica | A | B', y, { size: 9.5, color: [90, 100, 96] })
+  for (const [name, a, b] of rows) {
+    y = addParagraph(doc, `${name}: ${a}  /  ${b}`, y, { indent: 18, size: 10 })
+  }
+
+  await renderSideSection(doc, sideA, { label: `A · ${labelA}`, range, invertSelection })
+  await renderSideSection(doc, sideB, { label: `B · ${labelB}`, range, invertSelection })
+
+  const pageCount = doc.getNumberOfPages()
+  for (let i = 1; i <= pageCount; i += 1) {
+    doc.setPage(i)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(9)
+    doc.setTextColor(120, 120, 120)
+    doc.text(`Pagina ${i} de ${pageCount}`, pageWidth - MARGIN, doc.internal.pageSize.getHeight() - 8, { align: 'right' })
+    doc.setTextColor(0, 0, 0)
+  }
+
+  const name = safeFileName(`comparacion_${labelA || 'A'}_vs_${labelB || 'B'}`)
+  const datePart = new Date().toISOString().slice(0, 10)
+  doc.save(`informe_emocional_${name}_${datePart}.pdf`)
+}

@@ -1,5 +1,10 @@
 import { useState } from 'react'
-import { exportDashboardCsv, exportDashboardJson } from '../../lib/dataExport'
+import {
+  exportDashboardComparisonCsv,
+  exportDashboardComparisonJson,
+  exportDashboardCsv,
+  exportDashboardJson,
+} from '../../lib/dataExport'
 
 export default function ExportDataButtons({
   disabled,
@@ -13,6 +18,8 @@ export default function ExportDataButtons({
   panel2Alerts,
   panel3Alerts,
   panel3Stats,
+  compareMode = false,
+  comparePayload = null,
 }) {
   const [busyCsv, setBusyCsv] = useState(false)
   const [busyJson, setBusyJson] = useState(false)
@@ -36,7 +43,11 @@ export default function ExportDataButtons({
     setErrorCsv('')
     setBusyCsv(true)
     try {
-      await exportDashboardCsv(exportParams)
+      if (compareMode && comparePayload) {
+        await exportDashboardComparisonCsv({ range, invertSelection, profiles, ...comparePayload })
+      } else {
+        await exportDashboardCsv(exportParams)
+      }
     } catch (err) {
       console.error(err)
       setErrorCsv(err?.message || 'No se pudo generar el CSV.')
@@ -49,7 +60,11 @@ export default function ExportDataButtons({
     setErrorJson('')
     setBusyJson(true)
     try {
-      await exportDashboardJson(exportParams)
+      if (compareMode && comparePayload) {
+        await exportDashboardComparisonJson({ range, invertSelection, profiles, ...comparePayload })
+      } else {
+        await exportDashboardJson(exportParams)
+      }
     } catch (err) {
       console.error(err)
       setErrorJson(err?.message || 'No se pudo generar el JSON.')

@@ -1729,3 +1729,60 @@ svg {
     grid-template-columns: 1fr;
   }
 }
+
+/* Mejora 3.4: comparacion A/B */
+.compare-selectors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.compare-side-selector {
+  padding: 12px;
+  border: 1px solid #dbe7e2;
+  border-radius: 10px;
+  background: #fbfefd;
+}
+
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.compare-grid-panels .panel-card {
+  margin-top: 0;
+}
+
+.compare-side {
+  min-width: 0;
+}
+
+.compare-side-label {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #35524a;
+}
+
+.compare-side-a {
+  color: #2f6f5a;
+}
+
+.compare-side-b {
+  color: #b05e2a;
+}
+
+.compare-metrics-table th:last-child,
+.compare-metrics-table td:last-child {
+  background: #fffaf6;
+}
+
+@media (max-width: 980px) {
+  .compare-selectors,
+  .compare-grid {
+    grid-template-columns: 1fr;
+  }
+}

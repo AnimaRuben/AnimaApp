@@ -220,7 +220,7 @@ No requiere SQL nuevo.
 - En el panel de control (`/panel`) aparecen botones **Exportar CSV** y **Exportar JSON** junto a **Exportar PDF**.
 - Respetan la selección actual (usuario/grupo) y el rango de la barra de tiempo (incluye “Invertir selección”).
 - **Exportar JSON** descarga 1 archivo estructurado con: `selection`, `range`, `records`, `body_sensations`, `alerts`, `dissonances`, `divisions`, `overlaps`.
-- **Exportar CSV** descarga varios archivos CSV (registros, sensaciones corporales, alertas, disonancias confirmadas, divisiones, solapamientos) para facilitar análisis en Excel/R/Python.
+- **Exportar CSV** descarga 1 archivo ZIP con 6 CSV (registros, sensaciones corporales, alertas, disonancias confirmadas, divisiones, solapamientos) para facilitar análisis en Excel/R/Python.
 - Las alertas se exportan todas (incluidas las insuficientes) con `insufficient_data` booleano.
 - Las disonancias exportadas son las confirmadas dentro del rango seleccionado (`confirmedInRange`).
 

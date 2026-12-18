@@ -1,3 +1,4 @@
+import { downloadZip } from 'client-zip'
 import { fetchBodySensationsByRecordIds } from './dashboardQueries'
 
 const RECORD_COLUMNS = [
@@ -64,12 +65,8 @@ function toCsv(rows, columns) {
   return `\uFEFFsep=,\r\n${[header, ...lines].join('\r\n')}`
 }
 
-function delay(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
 function downloadBlob(content, mimeType, filename) {
-  const blob = new Blob([content], { type: mimeType })
+  const blob = content instanceof Blob ? content : new Blob([content], { type: mimeType })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -258,15 +255,13 @@ export async function exportDashboardCsv(params) {
     },
   ]
 
-  for (let i = 0; i < files.length; i += 1) {
-    const file = files[i]
-    downloadBlob(
-      toCsv(file.rows, file.columns),
-      'text/csv;charset=utf-8',
-      buildFileName(params.selectionLabel, file.suffix, 'csv')
-    )
-    // Pequeño retraso entre descargas para evitar que el navegador bloquee
-    // las últimas (especialmente el primer archivo, que era el que se perdía).
-    if (i < files.length - 1) await delay(250)
-  }
+  // Un único ZIP evita el bloqueo de descargas múltiples (p. ej. Brave).
+  const zipBlob = await downloadZip(
+    files.map((file) => ({
+      name: buildFileName(params.selectionLabel, file.suffix, 'csv'),
+      input: toCsv(file.rows, file.columns),
+    }))
+  ).blob()
+
+  downloadBlob(zipBlob, 'application/zip', buildFileName(params.selectionLabel, 'datos', 'zip'))
 }

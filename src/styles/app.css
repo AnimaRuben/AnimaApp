@@ -1628,3 +1628,16 @@ svg {
     grid-template-columns: 1fr;
   }
 }
+/* Fase 2C (ampliación): acciones en disonancias pendientes */
+.dissonance-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.dissonance-actions .btn-primary,
+.dissonance-actions .btn-secondary {
+  flex: 0 1 auto;
+}

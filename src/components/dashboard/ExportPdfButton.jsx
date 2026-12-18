@@ -7,8 +7,10 @@ export default function ExportPdfButton({
   range,
   invertSelection,
   filteredRecords,
+  filteredDailySeries,
+  weeklySeries,
+  hourStats,
   dissonances,
-  panel1Ref,
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -18,11 +20,13 @@ export default function ExportPdfButton({
     setBusy(true)
     try {
       await exportDashboardPdf({
-        panel1Element: panel1Ref?.current || null,
         selectionLabel,
         range,
         invertSelection,
         filteredRecords,
+        filteredDailySeries,
+        weeklySeries,
+        hourStats,
         dissonances,
       })
     } catch (err) {

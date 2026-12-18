@@ -103,6 +103,12 @@ function stripCommonSuffix(value) {
   return value
 }
 
+// Plural simple: "chispas" -> "chispa", "irritados" -> "irritado".
+function stripPlural(value) {
+  if (value.length > 4 && /[aeiou]s$/.test(value)) return value.slice(0, -1)
+  return value
+}
+
 // Opción C: quitar sufijos comunes y, si no aplica, quitar última vocal (género).
 // Ejemplos: irritado -> irrit, irritada -> irrit, irritacion -> irrit.
 export function stemWord(word) {
@@ -111,50 +117,82 @@ export function stemWord(word) {
   // aplicar variantes explícitas sobre forma normalizada
   if (EXPLICIT_VARIANTS[base]) base = normalizeBase(EXPLICIT_VARIANTS[base])
 
-  const withSuffix = stripCommonSuffix(base)
-  if (withSuffix !== base) {
+  const singular = stripPlural(base)
+  const withSuffix = stripCommonSuffix(singular)
+  if (withSuffix !== singular) {
     // "irritacion" -> "irrita" -> "irrit"; "irritado" -> "irrit"
     const stem = stripOneTrailingVowel(withSuffix)
     return stem.length >= 2 ? stem : withSuffix
   }
 
   // Sin sufijo: quitar una vocal final para género (ansioso/ansiosa -> ansios)
-  const stem = stripOneTrailingVowel(base)
-  return stem.length >= 2 ? stem : base
+  const stem = stripOneTrailingVowel(singular)
+  return stem.length >= 2 ? stem : singular
 }
 
-function buildRulerIndex() {
+function addWordToIndex(exact, stems, canonical, quadrant) {
+  const clean = String(canonical || '').trim()
+  const norm = normalizeBase(clean)
+  if (!norm) return
+
+  exact.set(norm, { quadrant, canonical: clean })
+
+  const stem = stemWord(clean)
+  if (!stem) return
+  const bucket = stems.get(stem) || new Map()
+  if (!bucket.has(quadrant)) bucket.set(quadrant, clean)
+  stems.set(stem, bucket)
+}
+
+function buildRulerIndex(additions = []) {
   const exact = new Map() // normalized -> { quadrant, canonical }
   const stems = new Map() // stem -> Map(quadrant -> canonical)
 
   for (const [quadrant, info] of Object.entries(RULER_QUADRANTS)) {
     for (const word of info.words) {
-      const canonical = String(word).trim()
-      const norm = normalizeBase(canonical)
-      if (norm) exact.set(norm, { quadrant, canonical })
-
-      const stem = stemWord(canonical)
-      if (!stem) continue
-      const bucket = stems.get(stem) || new Map()
-      if (!bucket.has(quadrant)) bucket.set(quadrant, canonical)
-      stems.set(stem, bucket)
+      addWordToIndex(exact, stems, word, quadrant)
     }
+  }
+
+  // Palabras añadidas desde el Panel 3 (guardadas en Supabase por admin).
+  for (const row of additions || []) {
+    const quadrant = row?.quadrant
+    const word = row?.word
+    if (!quadrant || !RULER_QUADRANTS[quadrant]) continue
+    addWordToIndex(exact, stems, word, quadrant)
   }
 
   return { exact, stems }
 }
 
-let _index = null
-function getIndex() {
-  if (!_index) _index = buildRulerIndex()
-  return _index
+let _baseIndex = null
+let _dynamicCache = { key: null, index: null }
+
+function additionsCacheKey(additions) {
+  if (!Array.isArray(additions) || additions.length === 0) return ''
+  return additions
+    .map((a) => `${normalizeBase(a?.word)}:${a?.quadrant}:${a?.created_at || ''}`)
+    .join('|')
+}
+
+function getIndex(additions = []) {
+  const key = additionsCacheKey(additions)
+  if (!key) {
+    if (!_baseIndex) _baseIndex = buildRulerIndex([])
+    return _baseIndex
+  }
+  if (_dynamicCache.key !== key) {
+    _dynamicCache = { key, index: buildRulerIndex(additions) }
+  }
+  return _dynamicCache.index
 }
 
 // Devuelve:
 // - { status: 'match', quadrant, canonical, matchType } si coincide
 // - { status: 'ambiguous', candidates } si el stem coincide con varios cuadrantes
 // - { status: 'missing' } si no se encuentra
-export function findRulerQuadrant(word) {
+// `additions` son filas de ruler_dictionary_additions ya cargadas por la app.
+export function findRulerQuadrant(word, additions = []) {
   const norm = normalizeBase(word)
   if (!norm) return { status: 'missing' }
 
@@ -162,7 +200,7 @@ export function findRulerQuadrant(word) {
   const explicitTarget = EXPLICIT_VARIANTS[norm]
   const lookupNorm = explicitTarget ? normalizeBase(explicitTarget) : norm
 
-  const { exact, stems } = getIndex()
+  const { exact, stems } = getIndex(additions)
   const exactHit = exact.get(lookupNorm) || exact.get(norm)
   if (exactHit) {
     return { status: 'match', quadrant: exactHit.quadrant, canonical: exactHit.canonical, matchType: 'exact' }

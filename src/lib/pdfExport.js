@@ -1,12 +1,14 @@
 import { jsPDF } from 'jspdf'
-import html2canvas from 'html2canvas'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import QuadrantChart from '../components/dashboard/QuadrantChart'
 import { buildQuadrantCells, buildParcels } from './quadrantData'
 import { buildDivisions, buildOverlaps } from './panel3Data'
 import { fetchBodySensationsByRecordIds } from './dashboardQueries'
+import { formatMissingRanges } from './dashboardData'
 import { quadrantLabelFromValues } from './rulerDictionary'
+
+const MARGIN = 14
 
 function formatDate(value) {
   if (!value) return '—'
@@ -15,6 +17,10 @@ function formatDate(value) {
   } catch {
     return String(value)
   }
+}
+
+function shortDateLabel(value) {
+  return String(value || '').slice(5)
 }
 
 function safeFileName(text) {
@@ -27,19 +33,7 @@ function safeFileName(text) {
     .slice(0, 60) || 'informe'
 }
 
-async function captureElementToImage(element) {
-  if (!element) return null
-  const canvas = await html2canvas(element, {
-    scale: 2,
-    backgroundColor: '#ffffff',
-    useCORS: true,
-    logging: false,
-    windowWidth: element.scrollWidth,
-  })
-  return canvas.toDataURL('image/png')
-}
-
-async function svgMarkupToPngDataUrl(svgMarkup, width = 1200, height = 1200) {
+async function svgMarkupToPngDataUrl(svgMarkup, width = 1360, height = 1400) {
   const svg = svgMarkup.includes('xmlns=')
     ? svgMarkup
     : svgMarkup.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')
@@ -83,11 +77,9 @@ function renderQuadrantToDataUrl({ cells, maxCount, parcels, maxParcelCount, par
       onSelectParcel: () => {},
     })
   )
-  // renderToStaticMarkup renders the wrapper div; extract the <svg ...</svg>
   const match = markup.match(/<svg[\s\S]*<\/svg>/)
   const svg = match ? match[0] : markup
-  // ajustar height para que no se corte (SVG_HEIGHT=584, SVG_WIDTH=568)
-  return svgMarkupToPngDataUrl(svg, 1136, 1168)
+  return svgMarkupToPngDataUrl(svg)
 }
 
 function groupSensations(sensations) {
@@ -104,127 +96,6 @@ function groupSensations(sensations) {
   return [...map.values()].sort((a, b) => b.count - a.count || a.part.localeCompare(b.part, 'es'))
 }
 
-function addPageIfNeeded(doc, y, needed = 20) {
-  const pageHeight = doc.internal.pageSize.getHeight()
-  const bottom = pageHeight - 18
-  if (y + needed > bottom) {
-    doc.addPage()
-    return 18
-  }
-  return y
-}
-
-function addTitle(doc, text, y) {
-  y = addPageIfNeeded(doc, y, 14)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(13)
-  doc.text(text, 14, y)
-  return y + 7
-}
-
-function addSubtitle(doc, text, y) {
-  y = addPageIfNeeded(doc, y, 10)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(10)
-  doc.text(text, 14, y)
-  return y + 5
-}
-
-function addParagraph(doc, text, y, opts = {}) {
-  const { indent = 14, size = 9, color = [40, 40, 40], maxWidth } = opts
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(size)
-  doc.setTextColor(...color)
-  const width = maxWidth || (doc.internal.pageSize.getWidth() - indent - 14)
-  const lines = doc.splitTextToSize(String(text || ''), width)
-  for (const line of lines) {
-    y = addPageIfNeeded(doc, y, 5)
-    doc.text(line, indent, y)
-    y += 4.5
-  }
-  doc.setTextColor(0, 0, 0)
-  return y
-}
-
-function addImage(doc, dataUrl, y, maxWidthMm = 180) {
-  if (!dataUrl) return y
-  const pageWidth = doc.internal.pageSize.getWidth()
-  const pageHeight = doc.internal.pageSize.getHeight()
-  const margin = 14
-  const usableWidth = Math.min(maxWidthMm, pageWidth - margin * 2)
-
-  // Calcular alto manteniendo proporción
-  const imgProps = doc.getImageProperties(dataUrl)
-  const ratio = imgProps.height / imgProps.width
-  let drawWidth = usableWidth
-  let drawHeight = drawWidth * ratio
-
-  const maxHeight = pageHeight - 30
-  if (drawHeight > maxHeight) {
-    drawHeight = maxHeight
-    drawWidth = drawHeight / ratio
-  }
-
-  y = addPageIfNeeded(doc, y, drawHeight + 10)
-  // Si aun así no cabe (página nueva), recalcular
-  if (y + drawHeight > pageHeight - 10) {
-    doc.addPage()
-    y = 18
-  }
-  doc.addImage(dataUrl, 'PNG', margin, y, drawWidth, drawHeight)
-  return y + drawHeight + 6
-}
-
-function addCellOrParcelDetails(doc, items, sensationsByRecordId, y, { mode }) {
-  if (!items || items.length === 0) {
-    return addParagraph(doc, 'No hay datos para mostrar.', y, { color: [90, 90, 90] })
-  }
-
-  for (const item of items) {
-    const isParcel = mode === 'parcel'
-    const title = isParcel
-      ? `Parcela: ${item.label} (${item.totalCount} registros, ${item.cells.length} casillas)`
-      : `Casilla: ${item.label} (x=${item.x > 0 ? '+' : ''}${item.x}, y=${item.y > 0 ? '+' : ''}${item.y}) · ${item.count} registros`
-
-    y = addSubtitle(doc, title, y)
-
-    const names = (item.names || []).map((n) => `${n.name} (${n.count})`).join(', ')
-    y = addParagraph(doc, `Nombres: ${names || '—'}`, y, { indent: 16 })
-
-    // Sensaciones
-    const recordIds = item.recordIds || []
-    const sensations = []
-    for (const rid of recordIds) {
-      const list = sensationsByRecordId.get(rid)
-      if (list?.length) sensations.push(...list)
-    }
-    const grouped = groupSensations(sensations)
-    if (grouped.length === 0) {
-      y = addParagraph(doc, 'Sensaciones corporales: sin datos.', y, { indent: 16, color: [90, 90, 90] })
-    } else {
-      y = addParagraph(doc, 'Sensaciones corporales:', y, { indent: 16 })
-      for (const s of grouped) {
-        y = addParagraph(doc, `- ${s.part}: ${s.sensation} (int. ${s.intensity})${s.count > 1 ? ` x${s.count}` : ''}`, y, { indent: 20 })
-      }
-    }
-
-    // Descripciones
-    const descriptions = item.descriptions || []
-    if (descriptions.length === 0) {
-      y = addParagraph(doc, 'Descripciones: sin descripción.', y, { indent: 16, color: [90, 90, 90] })
-    } else {
-      y = addParagraph(doc, 'Descripciones:', y, { indent: 16 })
-      for (const d of descriptions) {
-        y = addParagraph(doc, `- "${d.text}"${d.count > 1 ? ` (x${d.count})` : ''}`, y, { indent: 20 })
-      }
-    }
-
-    y += 2
-  }
-
-  return y
-}
-
 function buildSensationsIndex(sensations) {
   const map = new Map()
   for (const s of sensations || []) {
@@ -237,26 +108,270 @@ function buildSensationsIndex(sensations) {
   return map
 }
 
+function addPageIfNeeded(doc, y, needed = 26) {
+  const pageHeight = doc.internal.pageSize.getHeight()
+  const bottom = pageHeight - 16
+  if (y + needed > bottom) {
+    doc.addPage()
+    return MARGIN + 2
+  }
+  return y
+}
+
+function addTitle(doc, text, y, size = 15) {
+  y = addPageIfNeeded(doc, y, 18)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(size)
+  doc.setTextColor(28, 52, 43)
+  doc.text(text, MARGIN, y)
+  doc.setTextColor(0, 0, 0)
+  return y + 9
+}
+
+function addSubtitle(doc, text, y) {
+  y = addPageIfNeeded(doc, y, 14)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(12)
+  doc.setTextColor(36, 68, 56)
+  doc.text(text, MARGIN, y)
+  doc.setTextColor(0, 0, 0)
+  return y + 7
+}
+
+function addParagraph(doc, text, y, opts = {}) {
+  const {
+    indent = MARGIN,
+    size = 10.5,
+    color = [38, 45, 42],
+    maxWidth,
+    lineHeight = 6,
+  } = opts
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(size)
+  doc.setTextColor(...color)
+  const width = maxWidth || (doc.internal.pageSize.getWidth() - indent - MARGIN)
+  const lines = doc.splitTextToSize(String(text || ''), width)
+  for (const line of lines) {
+    y = addPageIfNeeded(doc, y, lineHeight + 2)
+    doc.text(line, indent, y)
+    y += lineHeight
+  }
+  doc.setTextColor(0, 0, 0)
+  return y
+}
+
+function drawBarChart(doc, {
+  data,
+  y,
+  height,
+  labelKey,
+  valueKey,
+  labelFormatter = (v) => String(v || ''),
+  average,
+  inactiveKey,
+  hyperKey,
+}) {
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const width = pageWidth - MARGIN * 2
+  y = addPageIfNeeded(doc, y, height + 10)
+
+  const list = Array.isArray(data) ? data : []
+  const plotX = MARGIN + 16
+  const plotY = y + 8
+  const plotW = width - 24
+  const plotH = height - 30
+  const values = list.map((d) => Number(d?.[valueKey]) || 0)
+  const maxValue = Math.max(1, ...values, Math.ceil(Number(average) || 0))
+
+  doc.setFillColor(251, 253, 252)
+  doc.setDrawColor(220, 231, 226)
+  doc.rect(MARGIN, y, width, height, 'FD')
+
+  // Rejilla horizontal y etiquetas de escala.
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8)
+  doc.setTextColor(95, 110, 104)
+  for (let i = 0; i <= 2; i += 1) {
+    const gy = plotY + plotH - (plotH * i) / 2
+    doc.setDrawColor(224, 233, 229)
+    doc.line(plotX, gy, plotX + plotW, gy)
+    doc.text(String(Math.round((maxValue * i) / 2)), MARGIN + 3, gy + 2)
+  }
+
+  if (Number(average) > 0) {
+    const ay = plotY + plotH - (Number(average) / maxValue) * plotH
+    doc.setDrawColor(190, 120, 70)
+    doc.setLineDashPattern([2, 2], 0)
+    doc.line(plotX, ay, plotX + plotW, ay)
+    doc.setLineDashPattern([], 0)
+    doc.setFontSize(8)
+    doc.setTextColor(170, 95, 45)
+    doc.text(`Media ${Number(average).toFixed(1)}`, plotX + plotW - 2, ay - 2, { align: 'right' })
+  }
+
+  // Barras.
+  const slot = plotW / Math.max(list.length, 1)
+  const barW = Math.max(0.6, Math.min(14, slot * 0.72))
+  list.forEach((d, i) => {
+    const count = Number(d?.[valueKey]) || 0
+    const barH = (count / maxValue) * (plotH - 3)
+    const bx = plotX + i * slot + (slot - barW) / 2
+
+    if (d?.[inactiveKey]) doc.setFillColor(214, 222, 218)
+    else if (d?.[hyperKey]) doc.setFillColor(198, 132, 72)
+    else doc.setFillColor(47, 107, 85)
+
+    if (barH > 0) {
+      doc.rect(bx, plotY + plotH - barH, barW, barH, 'F')
+    }
+  })
+
+  // Etiquadas de eje X (limitadas para no solapar).
+  const maxLabels = Math.max(4, Math.floor(plotW / 14))
+  const step = Math.max(1, Math.ceil(list.length / maxLabels))
+  doc.setFontSize(7)
+  doc.setTextColor(105, 118, 112)
+  list.forEach((d, i) => {
+    if (i % step !== 0 && i !== list.length - 1) return
+    const bx = plotX + i * slot + slot / 2
+    doc.text(labelFormatter(d?.[labelKey]), bx, plotY + plotH + 5, { align: 'right', angle: 45 })
+  })
+
+  doc.setTextColor(0, 0, 0)
+  return y + height
+}
+
+function drawHourStats(doc, hourStats, y) {
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const width = pageWidth - MARGIN * 2
+  y = addPageIfNeeded(doc, y, 52)
+
+  addSubtitle(doc, 'Franjas horarias del día', y)
+  y += 1
+
+  const counts = Array.isArray(hourStats?.counts) ? hourStats.counts : Array(24).fill(0)
+  const max = Math.max(1, ...counts)
+  const slot = width / 24
+  const barW = Math.max(1, slot - 1.2)
+  const barMaxH = 16
+  const barBottom = y + barMaxH
+
+  counts.forEach((count, hour) => {
+    const h = (Number(count) / max) * barMaxH
+    doc.setFillColor(47, 107, 85)
+    if (h > 0) doc.rect(MARGIN + hour * slot + 0.6, barBottom - h, barW, h, 'F')
+    if (hour % 6 === 0) {
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(7)
+      doc.setTextColor(105, 118, 112)
+      doc.text(`${String(hour).padStart(2, '0')}h`, MARGIN + hour * slot + slot / 2, barBottom + 5, { align: 'center' })
+    }
+  })
+
+  y = barBottom + 10
+  doc.setTextColor(0, 0, 0)
+  const mode = hourStats?.mode
+  const second = hourStats?.second
+  y = addParagraph(doc, `Hora moda: ${mode ? `${String(mode.hour).padStart(2, '0')}:00 (${mode.count} registros)` : 'sin datos'}`, y, { size: 9.5 })
+  y = addParagraph(doc, `Segunda hora con más registros: ${second ? `${String(second.hour).padStart(2, '0')}:00 (${second.count})` : 'sin datos'}`, y, { size: 9.5 })
+  y = addParagraph(doc, `Sin registros: ${formatMissingRanges(hourStats?.missingHours)}`, y, { size: 9.5 })
+  return y
+}
+
+function addDiagramPage(doc, { dataUrl, title, subtitle, caption }) {
+  doc.addPage()
+  let y = MARGIN + 2
+  y = addTitle(doc, title, y, 16)
+  y = addParagraph(doc, subtitle, y, { size: 10, color: [90, 100, 96] })
+
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const pageHeight = doc.internal.pageSize.getHeight()
+  if (!dataUrl) {
+    return addParagraph(doc, 'No se pudo renderizar el diagrama.', y, { color: [160, 70, 70] })
+  }
+
+  const props = doc.getImageProperties(dataUrl)
+  const ratio = props.height / props.width
+  const maxW = pageWidth - 16
+  const maxH = pageHeight - y - 26
+  let drawW = maxW
+  let drawH = drawW * ratio
+  if (drawH > maxH) {
+    drawH = maxH
+    drawW = drawH / ratio
+  }
+
+  const x = (pageWidth - drawW) / 2
+  doc.addImage(dataUrl, 'PNG', x, y, drawW, drawH)
+  y += drawH + 7
+  return addParagraph(doc, caption, y, { size: 9, color: [110, 120, 115] })
+}
+
+function addCellOrParcelDetails(doc, items, sensationsByRecordId, y, { mode }) {
+  if (!items || items.length === 0) {
+    return addParagraph(doc, 'No hay datos para mostrar.', y, { color: [100, 100, 100] })
+  }
+
+  for (const item of items) {
+    const isParcel = mode === 'parcel'
+    const title = isParcel
+      ? `Parcela: ${item.label} (${item.totalCount} registros, ${item.cells.length} casillas)`
+      : `Casilla: ${item.label} · ${item.count} registros`
+
+    y = addPageIfNeeded(doc, y, 34)
+    y = addSubtitle(doc, title, y)
+
+    const names = (item.names || []).map((n) => `${n.name} (${n.count})`).join(', ')
+    y = addParagraph(doc, `Nombres: ${names || '—'}`, y, { indent: 18 })
+
+    const recordIds = item.recordIds || []
+    const sensations = []
+    for (const rid of recordIds) {
+      const list = sensationsByRecordId.get(rid)
+      if (list?.length) sensations.push(...list)
+    }
+    const grouped = groupSensations(sensations)
+    if (grouped.length === 0) {
+      y = addParagraph(doc, 'Sensaciones corporales: sin datos.', y, { indent: 18, color: [110, 110, 110] })
+    } else {
+      y = addParagraph(doc, 'Sensaciones corporales:', y, { indent: 18 })
+      for (const s of grouped) {
+        y = addParagraph(doc, `- ${s.part}: ${s.sensation} (int. ${s.intensity})${s.count > 1 ? ` x${s.count}` : ''}`, y, { indent: 24 })
+      }
+    }
+
+    const descriptions = item.descriptions || []
+    if (descriptions.length === 0) {
+      y = addParagraph(doc, 'Descripciones: sin descripción.', y, { indent: 18, color: [110, 110, 110] })
+    } else {
+      y = addParagraph(doc, 'Descripciones:', y, { indent: 18 })
+      for (const d of descriptions) {
+        y = addParagraph(doc, `- "${d.text}"${d.count > 1 ? ` (x${d.count})` : ''}`, y, { indent: 24 })
+      }
+    }
+
+    y += 4
+  }
+
+  return y
+}
+
 export async function exportDashboardPdf({
-  panel1Element,
   selectionLabel,
   range,
   invertSelection,
   filteredRecords,
+  filteredDailySeries,
+  weeklySeries,
+  hourStats,
   dissonances,
 }) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const pageWidth = doc.internal.pageSize.getWidth()
-  let y = 18
+  let y = MARGIN + 2
 
-  // 1. Cabecera
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(16)
-  doc.text('Informe de registros emocionales', 14, y)
-  y += 8
-
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(10)
+  // --- Página 1: cabecera + Panel 1 a tamaño completo ---
+  y = addTitle(doc, 'Informe de registros emocionales', y, 17)
   const rangeText = range?.startDateKey && range?.endDateKey
     ? `${range.startDateKey} a ${range.endDateKey}`
     : 'Todo el periodo'
@@ -267,30 +382,42 @@ export async function exportDashboardPdf({
     `Registros incluidos: ${(filteredRecords || []).length}`,
   ]
   for (const line of metaLines) {
-    y = addParagraph(doc, line, y, { size: 10, color: [50, 50, 50] })
+    y = addParagraph(doc, line, y, { size: 10, color: [55, 60, 58], lineHeight: 5.5 })
   }
-  y += 2
+  y += 3
 
-  // 2. Panel 1
-  y = addTitle(doc, '1. Histograma del periodo (Panel 1)', y)
-  if (panel1Element) {
-    try {
-      const img = await captureElementToImage(panel1Element)
-      y = addImage(doc, img, y, pageWidth - 28)
-    } catch (err) {
-      console.error('Error capturando panel 1:', err)
-      y = addParagraph(doc, 'No se pudo capturar el gráfico del Panel 1.', y, { color: [150, 60, 60] })
-    }
-  } else {
-    y = addParagraph(doc, 'No hay panel 1 disponible para capturar.', y)
-  }
+  y = addTitle(doc, '1. Registros por día', y, 13)
+  y = drawBarChart(doc, {
+    data: filteredDailySeries,
+    y,
+    height: 122,
+    labelKey: 'date',
+    valueKey: 'count',
+    labelFormatter: shortDateLabel,
+    inactiveKey: 'isInactive',
+  })
+  y += 6
 
-  // Preparar datos de cuadrantes (resumen del periodo seleccionado)
+  y = addTitle(doc, 'Registros por semana', y, 12)
+  y = drawBarChart(doc, {
+    data: weeklySeries,
+    y,
+    height: 46,
+    labelKey: 'weekStart',
+    valueKey: 'count',
+    labelFormatter: shortDateLabel,
+    average: weeklySeries?.[0]?.average,
+    hyperKey: 'isHyperactive',
+  })
+  y += 6
+
+  y = drawHourStats(doc, hourStats, y)
+
+  // --- Datos de cuadrantes del resumen del periodo ---
   const { cells, maxCount } = buildQuadrantCells(filteredRecords || [])
   const parcels = buildParcels(cells, 3)
   const maxParcelCount = parcels.reduce((m, p) => Math.max(m, p.totalCount), 0)
 
-  // Sensaciones para todas las celdas del periodo
   const allRecordIds = (filteredRecords || []).map((r) => r.id).filter(Boolean)
   let sensationsByRecordId = new Map()
   try {
@@ -300,92 +427,102 @@ export async function exportDashboardPdf({
     console.error('Error cargando sensaciones para PDF:', err)
   }
 
-  // Enriquecer celdas con label cuadrante
   const cellItems = cells.map((c) => ({
     ...c,
-    label: quadrantLabelFromValues(
+    label: `${quadrantLabelFromValues(
       c.x > 0 ? 'agradable' : 'desagradable',
       c.y > 0 ? 'activa' : 'desactiva'
-    ) + ` / casilla (${c.x > 0 ? '+' : ''}${c.x}, ${c.y > 0 ? '+' : ''}${c.y})`,
+    )} · casilla (${c.x > 0 ? '+' : ''}${c.x}, ${c.y > 0 ? '+' : ''}${c.y})`,
   }))
 
-  // 3. Diagrama sin parcelas
-  y = addTitle(doc, '2. Diagrama de cuadrantes (sin parcelas)', y)
+  // --- Página propia: diagrama sin parcelas ---
+  let imgSinParcelas = null
   try {
-    const img = await renderQuadrantToDataUrl({ cells, maxCount, parcels, maxParcelCount, parcelMode: false })
-    y = addImage(doc, img, y, 170)
+    imgSinParcelas = await renderQuadrantToDataUrl({ cells, maxCount, parcels, maxParcelCount, parcelMode: false })
   } catch (err) {
     console.error('Error renderizando cuadrante sin parcelas:', err)
-    y = addParagraph(doc, 'No se pudo renderizar el diagrama de cuadrantes.', y, { color: [150, 60, 60] })
   }
+  addDiagramPage(doc, {
+    dataUrl: imgSinParcelas,
+    title: '2. Diagrama de cuadrantes (sin parcelas)',
+    subtitle: 'Color según el número de registros por casilla. * indica varios nombres en la casilla.',
+    caption: 'Resumen del periodo seleccionado en la barra de tiempo.',
+  })
 
-  y = addSubtitle(doc, 'Detalle por casilla (sin parcelas)', y)
+  // --- Detalle legible por casilla ---
+  y = MARGIN + 2
+  doc.addPage()
+  y = addTitle(doc, 'Detalle por casilla (sin parcelas)', y, 15)
   y = addCellOrParcelDetails(doc, cellItems, sensationsByRecordId, y, { mode: 'cell' })
 
-  // 4. Diagrama con parcelas
-  y = addTitle(doc, '3. Diagrama de cuadrantes (con parcelas)', y)
+  // --- Página propia: diagrama con parcelas ---
+  let imgConParcelas = null
   try {
-    const img = await renderQuadrantToDataUrl({ cells, maxCount, parcels, maxParcelCount, parcelMode: true })
-    y = addImage(doc, img, y, 170)
+    imgConParcelas = await renderQuadrantToDataUrl({ cells, maxCount, parcels, maxParcelCount, parcelMode: true })
   } catch (err) {
     console.error('Error renderizando cuadrante con parcelas:', err)
-    y = addParagraph(doc, 'No se pudo renderizar el diagrama de parcelas.', y, { color: [150, 60, 60] })
   }
+  addDiagramPage(doc, {
+    dataUrl: imgConParcelas,
+    title: '3. Diagrama de cuadrantes (con parcelas)',
+    subtitle: 'Casillas vecinas con nombres similares se muestran como una única parcela.',
+    caption: 'Mismo periodo y selección que el diagrama anterior.',
+  })
 
-  y = addSubtitle(doc, 'Detalle por parcela', y)
-  const parcelItems = parcels.map((p) => ({
-    ...p,
-    label: p.label,
-  }))
+  // --- Detalle legible por parcela ---
+  y = MARGIN + 2
+  doc.addPage()
+  y = addTitle(doc, 'Detalle por parcela', y, 15)
+  const parcelItems = parcels.map((p) => ({ ...p }))
   y = addCellOrParcelDetails(doc, parcelItems, sensationsByRecordId, y, { mode: 'parcel' })
 
-  // 5. Disonancias confirmadas
-  y = addTitle(doc, '4. Disonancias confirmadas (RULER)', y)
+  // --- Disonancias confirmadas ---
+  y = addTitle(doc, '4. Disonancias confirmadas (RULER)', y, 15)
   const confirmed = Array.isArray(dissonances) ? dissonances : []
   if (confirmed.length === 0) {
-    y = addParagraph(doc, 'No hay disonancias confirmadas.', y, { color: [90, 90, 90] })
+    y = addParagraph(doc, 'No hay disonancias confirmadas.', y, { color: [100, 100, 100] })
   } else {
     for (const d of confirmed) {
-      y = addPageIfNeeded(doc, y, 12)
+      y = addPageIfNeeded(doc, y, 16)
       const line = `- "${d.feeling_word}" | Usuario: ${quadrantLabelFromValues(d.user_valence, d.user_activation)} | RULER esperado: ${quadrantLabelFromValues(d.expected_valence, d.expected_activation)} | Tipo: ${d.detection_type === 'missing_in_dictionary' ? 'no estaba en diccionario' : 'cuadrante distinto'} | ${formatDate(d.created_at)}`
-      y = addParagraph(doc, line, y, { indent: 16 })
+      y = addParagraph(doc, line, y, { indent: 18 })
     }
   }
 
-  // 6. Divisiones
-  y = addTitle(doc, '5. Divisiones', y)
+  // --- Divisiones ---
+  y = addTitle(doc, '5. Divisiones', y, 15)
   const divisions = buildDivisions(filteredRecords || [])
   if (divisions.length === 0) {
-    y = addParagraph(doc, 'No se han detectado divisiones.', y, { color: [90, 90, 90] })
+    y = addParagraph(doc, 'No se han detectado divisiones.', y, { color: [100, 100, 100] })
   } else {
     for (const d of divisions) {
-      y = addParagraph(doc, `- ${d.name} (${d.totalCount} registros, ${d.locationCount} ubicaciones)`, y, { indent: 16 })
+      y = addParagraph(doc, `- ${d.name} (${d.totalCount} registros, ${d.locationCount} ubicaciones)`, y, { indent: 18 })
       for (const loc of d.locations) {
-        y = addParagraph(doc, `  · ${loc.quadrant} — valencia ${loc.valence} ${loc.valenceIntensity}, activación ${loc.activation} ${loc.activationIntensity} (${loc.count})`, y, { indent: 20 })
+        y = addParagraph(doc, `  · ${loc.quadrant} — valencia ${loc.valence} ${loc.valenceIntensity}, activación ${loc.activation} ${loc.activationIntensity} (${loc.count})`, y, { indent: 24 })
       }
     }
   }
 
-  // 7. Solapamientos
-  y = addTitle(doc, '6. Solapamientos', y)
+  // --- Solapamientos ---
+  y = addTitle(doc, '6. Solapamientos', y, 15)
   const overlaps = buildOverlaps(filteredRecords || [])
   if (overlaps.length === 0) {
-    y = addParagraph(doc, 'No se han detectado solapamientos.', y, { color: [90, 90, 90] })
+    y = addParagraph(doc, 'No se han detectado solapamientos.', y, { color: [100, 100, 100] })
   } else {
     for (const o of overlaps) {
-      y = addParagraph(doc, `- ${o.label} (${o.totalCount} registros, ${o.nameCount} nombres) — ${o.quadrant}`, y, { indent: 16 })
-      y = addParagraph(doc, `  Nombres: ${o.names.map((n) => `${n.name} (${n.count})`).join(', ')}`, y, { indent: 20 })
+      y = addParagraph(doc, `- ${o.label} (${o.totalCount} registros, ${o.nameCount} nombres) — ${o.quadrant}`, y, { indent: 18 })
+      y = addParagraph(doc, `  Nombres: ${o.names.map((n) => `${n.name} (${n.count})`).join(', ')}`, y, { indent: 24 })
     }
   }
 
-  // Pie de página
+  // Pie de página en todas las hojas.
   const pageCount = doc.getNumberOfPages()
   for (let i = 1; i <= pageCount; i += 1) {
     doc.setPage(i)
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
+    doc.setFontSize(9)
     doc.setTextColor(120, 120, 120)
-    doc.text(`Página ${i} de ${pageCount}`, pageWidth - 14, doc.internal.pageSize.getHeight() - 8, { align: 'right' })
+    doc.text(`Página ${i} de ${pageCount}`, pageWidth - MARGIN, doc.internal.pageSize.getHeight() - 8, { align: 'right' })
     doc.setTextColor(0, 0, 0)
   }
 

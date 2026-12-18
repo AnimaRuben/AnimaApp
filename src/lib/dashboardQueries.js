@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient'
+import { normalizeBase } from './rulerDictionary'
 
 export async function fetchDashboardProfiles() {
   const { data, error } = await supabase
@@ -96,5 +97,46 @@ export async function deleteRulerDissonance(id) {
     .eq('id', id)
 
   if (error) throw error
+}
+
+export async function fetchRulerDictionaryAdditions() {
+  const { data, error } = await supabase
+    .from('ruler_dictionary_additions')
+    .select('*')
+    .order('created_at', { ascending: true })
+
+  if (error) throw error
+  return data || []
+}
+
+export async function addRulerDictionaryWord({ word, quadrant, confirmedBy }) {
+  const cleanWord = String(word || '').trim()
+  const normalizedWord = normalizeBase(cleanWord)
+  if (!cleanWord || !normalizedWord) throw new Error('La palabra no puede estar vacía.')
+
+  const validQuadrants = [
+    'desagradable|activa',
+    'agradable|activa',
+    'desagradable|desactiva',
+    'agradable|desactiva',
+  ]
+  if (!validQuadrants.includes(quadrant)) throw new Error('Selecciona un cuadrante válido.')
+
+  const { data, error } = await supabase
+    .from('ruler_dictionary_additions')
+    .upsert(
+      {
+        word: cleanWord,
+        normalized_word: normalizedWord,
+        quadrant,
+        confirmed_by: confirmedBy,
+      },
+      { onConflict: 'normalized_word' }
+    )
+    .select('*')
+    .single()
+
+  if (error) throw error
+  return data
 }
 

@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react'
-import { confirmRulerDissonance, deleteRulerDissonance } from '../../lib/dashboardQueries'
+import {
+  addRulerDictionaryWord,
+  confirmRulerDissonance,
+  deleteRulerDissonance,
+} from '../../lib/dashboardQueries'
 import { buildDivisions, buildOverlaps, detectDissonances } from '../../lib/panel3Data'
 import { getQuadrantOptions, quadrantLabelFromValues } from '../../lib/rulerDictionary'
 
@@ -15,16 +19,26 @@ function recordLabel(record) {
   return when ? `(${when})` : ''
 }
 
-function DissonanceItem({ item, adminUserId, onConfirmed, busyId, setBusyId }) {
+function DissonanceItem({ item, adminUserId, onConfirmed, onDictionaryAdded, busyId, setBusyId }) {
   const [expected, setExpected] = useState(() => {
     if (item.expectedValence && item.expectedActivation) return `${item.expectedValence}|${item.expectedActivation}`
     return ''
   })
   const [expectedVInt, setExpectedVInt] = useState('')
   const [expectedAInt, setExpectedAInt] = useState('')
+  const [formMode, setFormMode] = useState(item.detectionType === 'quadrant_mismatch' ? 'confirm' : null)
   const [error, setError] = useState('')
 
   const isBusy = busyId === item.recordId
+
+  function openForm(mode) {
+    setError('')
+    if (mode === 'add' && !expected) {
+      // Por defecto, añadir la palabra al cuadrante que marcó el usuario.
+      setExpected(`${item.userValence}|${item.userActivation}`)
+    }
+    setFormMode(mode)
+  }
 
   async function handleConfirm() {
     setError('')
@@ -65,6 +79,33 @@ function DissonanceItem({ item, adminUserId, onConfirmed, busyId, setBusyId }) {
     }
   }
 
+  async function handleAddToDictionary() {
+    setError('')
+    if (!expected) {
+      setError('Selecciona el cuadrante donde quieres añadir la palabra.')
+      return
+    }
+    if (!adminUserId) {
+      setError('No se encontró el usuario administrador.')
+      return
+    }
+
+    try {
+      setBusyId(item.recordId)
+      await addRulerDictionaryWord({
+        word: item.feelingWord,
+        quadrant: expected,
+        confirmedBy: adminUserId,
+      })
+      await onDictionaryAdded()
+    } catch (err) {
+      console.error(err)
+      setError(err?.message || 'No se pudo añadir la palabra al diccionario.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   return (
     <div className="dissonance-item">
       <div className="dissonance-item-main">
@@ -90,35 +131,81 @@ function DissonanceItem({ item, adminUserId, onConfirmed, busyId, setBusyId }) {
       </div>
 
       <div className="dissonance-form">
-        <label className="field">
-          <span className="field-label">Cuadrante esperado (RULER)</span>
-          <select className="input" value={expected} onChange={(e) => setExpected(e.target.value)} disabled={isBusy}>
-            <option value="">Selecciona...</option>
-            {QUADRANT_OPTIONS.map((q) => (
-              <option key={q.key} value={q.key}>{q.label}</option>
-            ))}
-          </select>
-        </label>
-        <div className="dissonance-intensities">
-          <label className="field">
-            <span className="field-label">Int. valencia (opcional)</span>
-            <select className="input" value={expectedVInt} onChange={(e) => setExpectedVInt(e.target.value)} disabled={isBusy}>
-              <option value="">—</option>
-              {[1,2,3,4,5].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </label>
-          <label className="field">
-            <span className="field-label">Int. activación (opcional)</span>
-            <select className="input" value={expectedAInt} onChange={(e) => setExpectedAInt(e.target.value)} disabled={isBusy}>
-              <option value="">—</option>
-              {[1,2,3,4,5].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </label>
-        </div>
-        {error && <p className="error-text small">{error}</p>}
-        <button type="button" className="btn-primary small" onClick={handleConfirm} disabled={isBusy}>
-          {isBusy ? 'Guardando...' : 'Confirmar disonancia'}
-        </button>
+        {formMode ? (
+          <>
+            <label className="field">
+              <span className="field-label">
+                {formMode === 'add'
+                  ? 'Cuadrante donde añadir la palabra'
+                  : 'Cuadrante esperado (RULER)'}
+              </span>
+              <select className="input" value={expected} onChange={(e) => setExpected(e.target.value)} disabled={isBusy}>
+                <option value="">Selecciona...</option>
+                {QUADRANT_OPTIONS.map((q) => (
+                  <option key={q.key} value={q.key}>{q.label}</option>
+                ))}
+              </select>
+            </label>
+
+            {formMode === 'add' && (
+              <p className="muted small" style={{ marginBottom: 10 }}>
+                La palabra se guardará en el diccionario compartido y dejará de aparecer como pendiente.
+              </p>
+            )}
+
+            {formMode === 'confirm' && (
+              <div className="dissonance-intensities">
+                <label className="field">
+                  <span className="field-label">Int. valencia (opcional)</span>
+                  <select className="input" value={expectedVInt} onChange={(e) => setExpectedVInt(e.target.value)} disabled={isBusy}>
+                    <option value="">—</option>
+                    {[1,2,3,4,5].map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                </label>
+                <label className="field">
+                  <span className="field-label">Int. activación (opcional)</span>
+                  <select className="input" value={expectedAInt} onChange={(e) => setExpectedAInt(e.target.value)} disabled={isBusy}>
+                    <option value="">—</option>
+                    {[1,2,3,4,5].map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                </label>
+              </div>
+            )}
+
+            {error && <p className="error-text small">{error}</p>}
+
+            <div className="dissonance-actions">
+              {formMode === 'add' ? (
+                <button type="button" className="btn-primary small" onClick={handleAddToDictionary} disabled={isBusy}>
+                  {isBusy ? 'Guardando...' : 'Guardar en diccionario'}
+                </button>
+              ) : (
+                <button type="button" className="btn-primary small" onClick={handleConfirm} disabled={isBusy}>
+                  {isBusy ? 'Guardando...' : 'Confirmar disonancia'}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn-secondary small"
+                onClick={() => { setFormMode(null); setError('') }}
+                disabled={isBusy}
+              >
+                Cancelar
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="dissonance-actions">
+            {item.detectionType === 'missing_in_dictionary' && (
+              <button type="button" className="btn-secondary small" onClick={() => openForm('add')} disabled={isBusy}>
+                Añadir al diccionario
+              </button>
+            )}
+            <button type="button" className="btn-primary small" onClick={() => openForm('confirm')} disabled={isBusy}>
+              Confirmar disonancia
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -129,21 +216,23 @@ export default function PanelDissonances({
   selection,
   dissonances,
   dissonancesError,
+  dictionaryAdditions,
+  dictionaryError,
   adminUserId,
   onDissonanceConfirmed,
+  onDictionaryAdded,
 }) {
   const [busyId, setBusyId] = useState(null)
   const [deleteError, setDeleteError] = useState('')
 
   const { pending, confirmedInRange, confirmedAllLoaded } = useMemo(
-    () => detectDissonances(records, dissonances),
-    [records, dissonances]
+    () => detectDissonances(records, dissonances, dictionaryAdditions),
+    [records, dissonances, dictionaryAdditions]
   )
   const divisions = useMemo(() => buildDivisions(records), [records])
   const overlaps = useMemo(() => buildOverlaps(records), [records])
 
   const showUser = selection?.type !== 'user'
-  const profileLabel = (userId) => userId ? `Usuario: ${userId.slice(0, 8)}…` : ''
 
   async function handleDelete(id) {
     setDeleteError('')
@@ -177,10 +266,16 @@ export default function PanelDissonances({
         </p>
       )}
 
+      {dictionaryError && (
+        <p className="error-text small" style={{ marginBottom: 12 }}>
+          No se pudieron cargar las palabras añadidas al diccionario. Ejecuta el SQL <code>phase2c_ruler_dictionary_additions.sql</code> en Supabase. Detalle: {dictionaryError}
+        </p>
+      )}
+
       <div className="panel3-block">
         <h3 className="subchart-title">Disonancias detectadas (pendientes de confirmar)</h3>
         <p className="muted small">
-          Se comparan las palabras del usuario con el diccionario RULER (con normalización morfológica). Debes revisar y confirmar manualmente.
+          Se comparan las palabras del usuario con el diccionario RULER (base + palabras añadidas por admin, con normalización morfológica). Debes revisar y confirmar manualmente.
         </p>
         {pending.length === 0 ? (
           <p className="muted small">No hay disonancias pendientes en la selección actual.</p>
@@ -192,6 +287,7 @@ export default function PanelDissonances({
                 item={item}
                 adminUserId={adminUserId}
                 onConfirmed={onDissonanceConfirmed}
+                onDictionaryAdded={onDictionaryAdded}
                 busyId={busyId}
                 setBusyId={setBusyId}
               />

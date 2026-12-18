@@ -5,7 +5,7 @@ function normWord(word) {
   return normalizeBase(word)
 }
 
-export function detectDissonances(records, confirmedDissonances = []) {
+export function detectDissonances(records, confirmedDissonances = [], dictionaryAdditions = []) {
   const confirmedByRecordId = new Map()
   for (const d of confirmedDissonances || []) {
     if (d?.record_id) confirmedByRecordId.set(d.record_id, d)
@@ -21,7 +21,7 @@ export function detectDissonances(records, confirmedDissonances = []) {
       continue
     }
 
-    const match = findRulerQuadrant(record.feeling_word)
+    const match = findRulerQuadrant(record.feeling_word, dictionaryAdditions)
     const userValence = record.valence
     const userActivation = record.activation
     const userQuadrant = quadrantKey(userValence, userActivation)

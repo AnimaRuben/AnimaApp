@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Layout from '../components/Layout'
 import DashboardEmptyState from '../components/dashboard/DashboardEmptyState'
 import PanelRecordsTimeline from '../components/dashboard/PanelRecordsTimeline'
@@ -9,7 +9,12 @@ import TimeBar from '../components/dashboard/TimeBar'
 import UserSelector from '../components/dashboard/UserSelector'
 import { useDashboard } from '../components/dashboard/DashboardProvider'
 import { useAuth } from '../context/AuthContext'
-import { fetchDashboardProfiles, fetchDashboardRecords, fetchRulerDissonances } from '../lib/dashboardQueries'
+import {
+  fetchDashboardProfiles,
+  fetchDashboardRecords,
+  fetchRulerDissonances,
+  fetchRulerDictionaryAdditions,
+} from '../lib/dashboardQueries'
 import {
   buildDailySeries,
   buildHourStats,
@@ -39,12 +44,12 @@ export default function DashboardPage() {
   const [profiles, setProfiles] = useState([])
   const [records, setRecords] = useState([])
   const [dissonances, setDissonances] = useState([])
+  const [dictionaryAdditions, setDictionaryAdditions] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
   const [dissonancesError, setDissonancesError] = useState('')
-
-  const panel1Ref = useRef(null)
+  const [dictionaryError, setDictionaryError] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -89,6 +94,21 @@ export default function DashboardPage() {
       setDissonancesError(err?.message || 'No se pudieron cargar las disonancias confirmadas.')
     }
   }, [selection])
+
+  const reloadDictionary = useCallback(async () => {
+    try {
+      setDictionaryError('')
+      const rows = await fetchRulerDictionaryAdditions()
+      setDictionaryAdditions(rows)
+    } catch (err) {
+      console.error(err)
+      setDictionaryError(err?.message || 'No se pudieron cargar las palabras añadidas al diccionario.')
+    }
+  }, [])
+
+  useEffect(() => {
+    reloadDictionary()
+  }, [reloadDictionary])
 
   const profilesById = useMemo(() => {
     const map = new Map()
@@ -149,7 +169,6 @@ export default function DashboardPage() {
               weeklySeries={weeklySeries}
               hourStats={hourStats}
               dissonances={dissonances}
-              panel1Ref={panel1Ref}
             />
           </div>
         </div>
@@ -172,14 +191,12 @@ export default function DashboardPage() {
             <TimeBar dailySeries={fullDailySeries} loading={false} />
           </section>
 
-          <div ref={panel1Ref}>
-            <PanelRecordsTimeline
-              dailySeries={filteredDailySeries}
-              weeklySeries={weeklySeries}
-              hourStats={hourStats}
-              recordCount={filteredRecords.length}
-            />
-          </div>
+          <PanelRecordsTimeline
+            dailySeries={filteredDailySeries}
+            weeklySeries={weeklySeries}
+            hourStats={hourStats}
+            recordCount={filteredRecords.length}
+          />
 
           <PanelQuadrants records={filteredRecords} />
 
@@ -188,8 +205,11 @@ export default function DashboardPage() {
             selection={selection}
             dissonances={dissonances}
             dissonancesError={dissonancesError}
+            dictionaryAdditions={dictionaryAdditions}
+            dictionaryError={dictionaryError}
             adminUserId={user?.id || null}
             onDissonanceConfirmed={reloadDissonances}
+            onDictionaryAdded={reloadDictionary}
           />
         </>
       )}

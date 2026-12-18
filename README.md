@@ -175,3 +175,20 @@ Es idempotente. Requiere que ya exista `public.is_admin()` (de `phase2a_admin_ac
 
 ## Nota
 - Las consultas usan el cliente Supabase autenticado (RLS). No se usa `service_role`.
+# Fase 2C (ampliación): diccionario compartido y PDF legible
+## SQL nuevo (ejecutar manualmente)
+Ejecuta en Supabase SQL Editor:
+- `supabase/phase2c_ruler_dictionary_additions.sql`
+
+Idempotente. Requiere `public.is_admin()` de `phase2a_admin_access.sql`.
+
+## Añadir palabra al diccionario desde disonancias
+- En Panel 3, las disonancias `missing_in_dictionary` muestran **Añadir al diccionario**.
+- Se elige uno de los 4 cuadrantes y se guarda en `ruler_dictionary_additions` (RLS solo admin).
+- Al cargar el panel, esas palabras se combinan con el diccionario base de `src/lib/rulerDictionary.js`.
+- La palabra deja de aparecer como pendiente (si se añade al cuadrante marcado por el usuario).
+
+## PDF
+- Panel 1 se dibuja como histograma vectorial a tamaño completo (día, semana y franjas horarias).
+- Cada diagrama de cuadrantes (sin/con parcelas) ocupa una página propia.
+- Detalle por casilla/parcela con fuente mayor y más espacio.

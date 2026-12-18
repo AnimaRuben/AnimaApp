@@ -1453,10 +1453,22 @@ svg {
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 .export-pdf {
   min-width: 160px;
+}
+
+.export-data-buttons {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.export-data-item {
+  min-width: 150px;
 }
 
 .group-selector {
@@ -1620,7 +1632,10 @@ svg {
 
   .dashboard-actions .btn-secondary,
   .export-pdf,
-  .export-pdf .btn-secondary {
+  .export-pdf .btn-secondary,
+  .export-data-buttons,
+  .export-data-item,
+  .export-data-item .btn-secondary {
     width: 100%;
   }
 

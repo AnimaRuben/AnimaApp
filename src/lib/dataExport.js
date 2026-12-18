@@ -1,0 +1,261 @@
+import { fetchBodySensationsByRecordIds } from './dashboardQueries'
+
+const RECORD_COLUMNS = [
+  'id',
+  'user_id',
+  'created_at',
+  'valence',
+  'valence_intensity',
+  'activation',
+  'activation_intensity',
+  'feeling_word',
+  'description',
+]
+
+const SENSATION_COLUMNS = ['id', 'record_id', 'body_part', 'sensation', 'intensity']
+
+function pad2(value) {
+  return String(value).padStart(2, '0')
+}
+
+function todayKey() {
+  const now = new Date()
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`
+}
+
+function safeFileName(text) {
+  return String(text || 'export')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replace(/[^a-zA-Z0-9-_]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '')
+    .slice(0, 60) || 'export'
+}
+
+function baseName(selectionLabel) {
+  const label = String(selectionLabel || '').trim()
+  if (!label) return 'registros'
+  if (label.toLowerCase() === 'todos los usuarios') return 'registros_todos_los_usuarios'
+  if (label.toLowerCase().startsWith('grupo:')) return `registros_grupo_${safeFileName(label.slice(6))}`
+  return `registros_${safeFileName(label)}`
+}
+
+function buildFileName(selectionLabel, suffix, extension) {
+  return `${baseName(selectionLabel)}_${todayKey()}_${suffix}.${extension}`
+}
+
+function escapeCsvValue(value) {
+  if (value === null || value === undefined) return ''
+  const stringValue = Array.isArray(value) || (value && typeof value === 'object')
+    ? JSON.stringify(value)
+    : String(value)
+  if (/[",\n\r]/.test(stringValue)) {
+    return `"${stringValue.replace(/"/g, '""')}"`
+  }
+  return stringValue
+}
+
+function toCsv(rows, columns) {
+  const header = columns.join(',')
+  const lines = (rows || []).map((row) => columns.map((col) => escapeCsvValue(row?.[col])).join(','))
+  // BOM para compatibilidad con Excel y acentos.
+  return `\uFEFF${[header, ...lines].join('\r\n')}`
+}
+
+function downloadBlob(content, mimeType, filename) {
+  const blob = new Blob([content], { type: mimeType })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
+
+function pickColumns(rows, columns) {
+  return (rows || []).map((row) => {
+    const out = {}
+    for (const col of columns) out[col] = row?.[col] ?? ''
+    return out
+  })
+}
+
+function formatRange(range, invertSelection) {
+  return {
+    startDateKey: range?.startDateKey || null,
+    endDateKey: range?.endDateKey || null,
+    inverted: Boolean(invertSelection),
+  }
+}
+
+function getGroupUserIds(selection) {
+  if (selection?.type === 'group' && Array.isArray(selection.userIds)) return selection.userIds
+  return []
+}
+
+function flattenAlerts(panelLabel, alerts) {
+  return (Array.isArray(alerts) ? alerts : []).map((alert) => ({
+    panel: panelLabel,
+    title: alert?.title || '',
+    description: alert?.description || '',
+    insufficient_data: Boolean(alert?.insufficientData),
+  }))
+}
+
+function mapDissonances(dissonances) {
+  return (Array.isArray(dissonances) ? dissonances : []).map((d) => ({
+    record_id: d?.record_id || '',
+    user_id: d?.user_id || '',
+    feeling_word: d?.feeling_word || '',
+    user_valence: d?.user_valence || '',
+    user_activation: d?.user_activation || '',
+    expected_valence: d?.expected_valence || '',
+    expected_activation: d?.expected_activation || '',
+    detection_type: d?.detection_type || '',
+    created_at: d?.created_at || '',
+  }))
+}
+
+function mapDivisions(divisions) {
+  return (Array.isArray(divisions) ? divisions : []).map((d) => ({
+    name: d?.name || '',
+    total_count: d?.totalCount ?? 0,
+    location_count: d?.locationCount ?? 0,
+    locations: (d?.locations || []).map((loc) => ({
+      quadrant: loc?.quadrant || '',
+      valence: loc?.valence || '',
+      activation: loc?.activation || '',
+      valence_intensity: loc?.valenceIntensity ?? '',
+      activation_intensity: loc?.activationIntensity ?? '',
+      count: loc?.count ?? 0,
+    })),
+  }))
+}
+
+function mapOverlaps(overlaps) {
+  return (Array.isArray(overlaps) ? overlaps : []).map((o) => ({
+    cell_label: o?.label || '',
+    quadrant: o?.quadrant || '',
+    x: o?.x ?? '',
+    y: o?.y ?? '',
+    total_count: o?.totalCount ?? 0,
+    name_count: o?.nameCount ?? 0,
+    names: (o?.names || []).map((n) => ({ name: n?.name || '', count: n?.count ?? 0 })),
+  }))
+}
+
+async function buildExportData({
+  selectionLabel,
+  selection,
+  profiles,
+  range,
+  invertSelection,
+  filteredRecords,
+  panel1Alerts,
+  panel2Alerts,
+  panel3Alerts,
+  panel3Stats,
+}) {
+  const records = pickColumns(filteredRecords, RECORD_COLUMNS)
+  const recordIds = records.map((r) => r.id).filter(Boolean)
+  const bodySensationsRaw = await fetchBodySensationsByRecordIds(recordIds)
+  const bodySensations = pickColumns(bodySensationsRaw, SENSATION_COLUMNS)
+
+  const alerts = [
+    ...flattenAlerts('Panel 1 - Línea de registros', panel1Alerts),
+    ...flattenAlerts('Panel 2 - Diagrama de cuadrantes', panel2Alerts),
+    ...flattenAlerts('Panel 3 - Disonancias, divisiones y solapamientos', panel3Alerts),
+  ]
+
+  const dissonances = mapDissonances(panel3Stats?.confirmedInRange)
+  const divisions = mapDivisions(panel3Stats?.divisions)
+  const overlaps = mapOverlaps(panel3Stats?.overlaps)
+
+  const profileMap = new Map((profiles || []).map((p) => [p.id, p.email || p.id]))
+  const userIds = [...new Set(records.map((r) => r.user_id).filter(Boolean))]
+
+  return {
+    exported_at: new Date().toISOString(),
+    selection: {
+      label: selectionLabel || 'Todos los usuarios',
+      type: selection?.type || 'all',
+      user_ids: selection?.type === 'user' && selection?.userId
+        ? [selection.userId]
+        : selection?.type === 'group'
+          ? getGroupUserIds(selection)
+          : userIds,
+      users: userIds.map((id) => ({ id, email: profileMap.get(id) || '' })),
+    },
+    range: formatRange(range, invertSelection),
+    records,
+    body_sensations: bodySensations,
+    alerts,
+    dissonances,
+    divisions,
+    overlaps,
+  }
+}
+
+export async function exportDashboardJson(params) {
+  const data = await buildExportData(params)
+  const json = JSON.stringify(data, null, 2)
+  downloadBlob(json, 'application/json;charset=utf-8', buildFileName(params.selectionLabel, 'datos', 'json'))
+}
+
+export async function exportDashboardCsv(params) {
+  const data = await buildExportData(params)
+
+  const files = [
+    {
+      suffix: 'registros',
+      columns: RECORD_COLUMNS,
+      rows: data.records,
+    },
+    {
+      suffix: 'sensaciones_corporales',
+      columns: SENSATION_COLUMNS,
+      rows: data.body_sensations,
+    },
+    {
+      suffix: 'alertas',
+      columns: ['panel', 'title', 'description', 'insufficient_data'],
+      rows: data.alerts,
+    },
+    {
+      suffix: 'disonancias_confirmadas',
+      columns: [
+        'record_id',
+        'user_id',
+        'feeling_word',
+        'user_valence',
+        'user_activation',
+        'expected_valence',
+        'expected_activation',
+        'detection_type',
+        'created_at',
+      ],
+      rows: data.dissonances,
+    },
+    {
+      suffix: 'divisiones',
+      columns: ['name', 'total_count', 'location_count', 'locations'],
+      rows: data.divisions.map((d) => ({ ...d, locations: JSON.stringify(d.locations) })),
+    },
+    {
+      suffix: 'solapamientos',
+      columns: ['cell_label', 'quadrant', 'x', 'y', 'total_count', 'name_count', 'names'],
+      rows: data.overlaps.map((o) => ({ ...o, names: JSON.stringify(o.names) })),
+    },
+  ]
+
+  for (const file of files) {
+    downloadBlob(
+      toCsv(file.rows, file.columns),
+      'text/csv;charset=utf-8',
+      buildFileName(params.selectionLabel, file.suffix, 'csv')
+    )
+  }
+}

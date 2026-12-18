@@ -211,3 +211,15 @@ No requiere SQL nuevo. Usa los datos ya cargados en el panel (registros, disonan
 - Panel 2: cuadrante dominante/vacío, casillas, diversidad, concentración y parcelas.
 - Panel 3: disonancias pendientes/confirmadas, tipo más frecuente, divisiones, solapamientos y palabras.
 - Todo respeta el usuario/grupo, el rango y “Invertir selección” de la barra de tiempo.
+
+# Mejora 3.5: exportación CSV/JSON
+## SQL
+No requiere SQL nuevo.
+
+## Qué hace
+- En el panel de control (`/panel`) aparecen botones **Exportar CSV** y **Exportar JSON** junto a **Exportar PDF**.
+- Respetan la selección actual (usuario/grupo) y el rango de la barra de tiempo (incluye “Invertir selección”).
+- **Exportar JSON** descarga 1 archivo estructurado con: `selection`, `range`, `records`, `body_sensations`, `alerts`, `dissonances`, `divisions`, `overlaps`.
+- **Exportar CSV** descarga varios archivos CSV (registros, sensaciones corporales, alertas, disonancias confirmadas, divisiones, solapamientos) para facilitar análisis en Excel/R/Python.
+- Las alertas se exportan todas (incluidas las insuficientes) con `insufficient_data` booleano.
+- Las disonancias exportadas son las confirmadas dentro del rango seleccionado (`confirmedInRange`).

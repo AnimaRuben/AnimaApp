@@ -5,6 +5,7 @@ import PanelRecordsTimeline from '../components/dashboard/PanelRecordsTimeline'
 import PanelQuadrants from '../components/dashboard/PanelQuadrants'
 import PanelDissonances from '../components/dashboard/PanelDissonances'
 import ExportPdfButton from '../components/dashboard/ExportPdfButton'
+import ExportDataButtons from '../components/dashboard/ExportDataButtons'
 import TimeBar from '../components/dashboard/TimeBar'
 import UserSelector from '../components/dashboard/UserSelector'
 import AlertsSection from '../components/dashboard/AlertsSection'
@@ -212,6 +213,19 @@ export default function DashboardPage() {
               weeklySeries={weeklySeries}
               hourStats={hourStats}
               dissonances={dissonances}
+            />
+            <ExportDataButtons
+              disabled={loading || !!error || filteredRecords.length === 0}
+              selectionLabel={selectionLabel}
+              selection={selection}
+              profiles={profiles}
+              range={range}
+              invertSelection={invertSelection}
+              filteredRecords={filteredRecords}
+              panel1Alerts={panel1Alerts}
+              panel2Alerts={panel2Alerts}
+              panel3Alerts={panel3Alerts}
+              panel3Stats={panel3Stats}
             />
           </div>
         </div>

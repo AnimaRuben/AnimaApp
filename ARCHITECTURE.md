@@ -362,3 +362,11 @@ npm run dev -- --host
 - No hay historial de alertas ni notificaciones basadas en alertas.
 - El proyecto no incluye suite de tests automatizados en `package.json` (solo `dev/build/preview`).
 - El bundle JS principal supera 500 kB en build (advertencia de Vite; no bloqueante).
+
+## Mejora 3.5: exportación CSV/JSON
+- Botones **Exportar CSV** y **Exportar JSON** en el panel, junto a Exportar PDF.
+- Respetan usuario/grupo y rango de tiempo (incluye invertir selección).
+- JSON: un archivo con `selection`, `range`, `records`, `body_sensations`, `alerts`, `dissonances`, `divisions`, `overlaps`.
+- CSV: varios archivos (registros, sensaciones, alertas, disonancias confirmadas, divisiones, solapamientos).
+- Las alertas se exportan completas con `insufficient_data`; disonancias confirmadas limitadas al rango (`confirmedInRange`).
+- Sin SQL nuevo ni cambios en el cálculo de métricas.

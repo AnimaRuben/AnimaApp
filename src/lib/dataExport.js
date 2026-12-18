@@ -59,8 +59,9 @@ function escapeCsvValue(value) {
 function toCsv(rows, columns) {
   const header = columns.join(',')
   const lines = (rows || []).map((row) => columns.map((col) => escapeCsvValue(row?.[col])).join(','))
-  // BOM para compatibilidad con Excel y acentos.
-  return `\uFEFF${[header, ...lines].join('\r\n')}`
+  // BOM UTF-8 para acentos + directiva `sep=,` como primera línea: obliga a Excel
+  // a usar coma como separador aunque la configuración regional de Windows use ;.
+  return `\uFEFFsep=,\r\n${[header, ...lines].join('\r\n')}`
 }
 
 function downloadBlob(content, mimeType, filename) {

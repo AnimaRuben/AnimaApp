@@ -9,6 +9,7 @@ export default function ExportPdfButton({
   filteredRecords,
   filteredDailySeries,
   weeklySeries,
+  weeklyEvolution,
   hourStats,
   dissonances,
 }) {
@@ -26,6 +27,7 @@ export default function ExportPdfButton({
         filteredRecords,
         filteredDailySeries,
         weeklySeries,
+        weeklyEvolution,
         hourStats,
         dissonances,
       })

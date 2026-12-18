@@ -20,6 +20,7 @@ import {
 import {
   buildDailySeries,
   buildHourStats,
+  buildWeeklyEvolutionSeries,
   buildWeeklySeries,
   filterRecordsBySelection,
   getFullRange,
@@ -147,6 +148,10 @@ export default function DashboardPage() {
 
   const filteredDailySeries = useMemo(() => buildDailySeries(filteredRecords), [filteredRecords])
   const weeklySeries = useMemo(() => buildWeeklySeries(filteredRecords), [filteredRecords])
+  const weeklyEvolution = useMemo(
+    () => buildWeeklyEvolutionSeries(filteredRecords),
+    [filteredRecords]
+  )
   const hourStats = useMemo(() => buildHourStats(filteredRecords), [filteredRecords])
 
   const panel2Summary = useMemo(() => {
@@ -211,6 +216,7 @@ export default function DashboardPage() {
               filteredRecords={filteredRecords}
               filteredDailySeries={filteredDailySeries}
               weeklySeries={weeklySeries}
+              weeklyEvolution={weeklyEvolution}
               hourStats={hourStats}
               dissonances={dissonances}
             />
@@ -260,6 +266,7 @@ export default function DashboardPage() {
           <PanelRecordsTimeline
             dailySeries={filteredDailySeries}
             weeklySeries={weeklySeries}
+            weeklyEvolution={weeklyEvolution}
             hourStats={hourStats}
             recordCount={filteredRecords.length}
           />

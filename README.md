@@ -223,3 +223,15 @@ No requiere SQL nuevo.
 - **Exportar CSV** descarga varios archivos CSV (registros, sensaciones corporales, alertas, disonancias confirmadas, divisiones, solapamientos) para facilitar análisis en Excel/R/Python.
 - Las alertas se exportan todas (incluidas las insuficientes) con `insufficient_data` booleano.
 - Las disonancias exportadas son las confirmadas dentro del rango seleccionado (`confirmedInRange`).
+
+# Mejora 3.3: línea de tiempo de evolución (valencia/activación media)
+## SQL
+No requiere SQL nuevo.
+
+## Qué hace
+- Panel 1 incluye un gráfico de líneas **Evolución semanal de valencia y activación**, debajo de “Registros por semana”.
+- Valencia con signo: `agradable` = `+intensidad`, `desagradable` = `−intensidad`.
+- Activación con signo: `activa` = `+intensidad`, `desactiva` = `−intensidad`.
+- Agrupación semanal por `weekStart` (lunes local según `profiles.timezone`), respetando usuario/grupo, rango y “Invertir selección”.
+- Eje Y de −5 a +5, dos líneas (azul = valencia, naranja = activación), tooltip con ambos valores y leyenda.
+- El mismo gráfico se incluye en el PDF, dibujado con vectores de jsPDF junto al resto del Panel 1.

@@ -1,6 +1,7 @@
 import { format, parseISO } from 'date-fns'
 import DailyHistogram from './DailyHistogram'
 import WeeklyHistogram from './WeeklyHistogram'
+import WeeklyEvolutionChart from './WeeklyEvolutionChart'
 import ModalHourStats from './ModalHourStats'
 import { useDashboard } from './DashboardProvider'
 
@@ -15,7 +16,7 @@ function formatRangeDate(key, fallback) {
   return new Date(fallback).toLocaleDateString()
 }
 
-export default function PanelRecordsTimeline({ dailySeries, weeklySeries, hourStats, recordCount }) {
+export default function PanelRecordsTimeline({ dailySeries, weeklySeries, weeklyEvolution, hourStats, recordCount }) {
   const { range, invertSelection } = useDashboard()
 
   const rangeLabel = range
@@ -49,6 +50,9 @@ export default function PanelRecordsTimeline({ dailySeries, weeklySeries, hourSt
 
       <h3 className="subchart-title">Registros por semana</h3>
       <WeeklyHistogram data={weeklySeries} />
+
+      <h3 className="subchart-title">Evolución semanal de valencia y activación</h3>
+      <WeeklyEvolutionChart data={weeklyEvolution} />
 
       <ModalHourStats hourStats={hourStats} />
     </section>

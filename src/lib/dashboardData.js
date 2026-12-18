@@ -125,6 +125,54 @@ export function buildWeeklySeries(records) {
   return result
 }
 
+// Evolución semanal de intensidad con signo.
+// Usa `weekStart` (lunes local, ya normalizado por normalizeRecords).
+export function buildWeeklyEvolutionSeries(records) {
+  const weeks = new Map()
+  for (const r of Array.isArray(records) ? records : []) {
+    const key = r?.weekStart
+    if (!key) continue
+    let entry = weeks.get(key)
+    if (!entry) {
+      entry = {
+        weekStart: key,
+        valenceSum: 0,
+        valenceCount: 0,
+        activationSum: 0,
+        activationCount: 0,
+      }
+      weeks.set(key, entry)
+    }
+
+    const v = Number(r.valence_intensity)
+    const a = Number(r.activation_intensity)
+
+    if (r.valence === 'agradable' || r.valence === 'desagradable') {
+      if (Number.isFinite(v) && v >= 1 && v <= 5) {
+        entry.valenceSum += r.valence === 'agradable' ? v : -v
+        entry.valenceCount += 1
+      }
+    }
+
+    if (r.activation === 'activa' || r.activation === 'desactiva') {
+      if (Number.isFinite(a) && a >= 1 && a <= 5) {
+        entry.activationSum += r.activation === 'activa' ? a : -a
+        entry.activationCount += 1
+      }
+    }
+  }
+
+  return [...weeks.values()]
+    .sort((a, b) => a.weekStart.localeCompare(b.weekStart))
+    .map((w) => ({
+      weekStart: w.weekStart,
+      valence: w.valenceCount ? Number((w.valenceSum / w.valenceCount).toFixed(2)) : null,
+      activation: w.activationCount ? Number((w.activationSum / w.activationCount).toFixed(2)) : null,
+      valenceCount: w.valenceCount,
+      activationCount: w.activationCount,
+    }))
+}
+
 export function buildHourStats(records) {
   const counts = Array.from({ length: 24 }, () => 0)
   for (const r of records) {

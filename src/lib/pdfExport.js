@@ -241,6 +241,90 @@ function drawBarChart(doc, {
   return y + height
 }
 
+function drawEvolutionChart(doc, { data, y, height }) {
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const width = pageWidth - MARGIN * 2
+  y = addPageIfNeeded(doc, y, height + 10)
+
+  const list = Array.isArray(data) ? data : []
+  const plotX = MARGIN + 16
+  const plotY = y + 8
+  const plotW = width - 24
+  const plotH = height - 34
+
+  doc.setFillColor(251, 253, 252)
+  doc.setDrawColor(220, 231, 226)
+  doc.rect(MARGIN, y, width, height, 'FD')
+
+  const yFor = (value) => plotY + plotH - ((value + 5) / 10) * plotH
+
+  // Rejilla horizontal y escala de -5 a +5, con linea neutra en 0.
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8)
+  doc.setTextColor(95, 110, 104)
+  for (const tick of [-5, -2.5, 0, 2.5, 5]) {
+    const gy = yFor(tick)
+    if (tick === 0) doc.setDrawColor(170, 180, 175)
+    else doc.setDrawColor(224, 233, 229)
+    doc.setLineDashPattern(tick === 0 ? [2, 2] : [], 0)
+    doc.line(plotX, gy, plotX + plotW, gy)
+    doc.setLineDashPattern([], 0)
+    doc.text(tick > 0 ? `+${tick}` : String(tick), MARGIN + 3, gy + 2)
+  }
+
+  const slot = plotW / Math.max(list.length, 1)
+  const xFor = (i) => (list.length === 1 ? plotX + plotW / 2 : plotX + i * slot + slot / 2)
+
+  const series = [
+    { key: 'valence', color: [47, 111, 159] },
+    { key: 'activation', color: [217, 131, 36] },
+  ]
+
+  doc.setLineWidth(0.7)
+  for (const s of series) {
+    doc.setDrawColor(...s.color)
+    doc.setFillColor(...s.color)
+    let prev = null
+    list.forEach((d, i) => {
+      const raw = d?.[s.key]
+      if (raw === null || raw === undefined || raw === '') {
+        prev = null
+        return
+      }
+      const value = Math.max(-5, Math.min(5, Number(raw)))
+      if (!Number.isFinite(value)) {
+        prev = null
+        return
+      }
+      const px = xFor(i)
+      const py = yFor(value)
+      if (prev) doc.line(prev.x, prev.y, px, py)
+      doc.circle(px, py, 0.9, 'F')
+      prev = { x: px, y: py }
+    })
+  }
+  doc.setLineWidth(0.2)
+
+  // Etiquetas de semana (limitadas para no solapar).
+  const maxLabels = Math.max(4, Math.floor(plotW / 14))
+  const step = Math.max(1, Math.ceil(list.length / maxLabels))
+  doc.setFontSize(7)
+  doc.setTextColor(105, 118, 112)
+  list.forEach((d, i) => {
+    if (i % step !== 0 && i !== list.length - 1) return
+    doc.text(shortDateLabel(d?.weekStart), xFor(i), plotY + plotH + 5, { align: 'right', angle: 45 })
+  })
+
+  // Leyenda.
+  doc.setFontSize(8)
+  doc.setTextColor(47, 111, 159)
+  doc.text('Valencia (agradable + / desagradable -)', plotX, y + height - 3)
+  doc.setTextColor(217, 131, 36)
+  doc.text('Activacion (activa + / desactiva -)', plotX + plotW / 2 + 2, y + height - 3)
+  doc.setTextColor(0, 0, 0)
+  return y + height
+}
+
 function drawHourStats(doc, hourStats, y) {
   const pageWidth = doc.internal.pageSize.getWidth()
   const width = pageWidth - MARGIN * 2
@@ -363,6 +447,7 @@ export async function exportDashboardPdf({
   filteredRecords,
   filteredDailySeries,
   weeklySeries,
+  weeklyEvolution,
   hourStats,
   dissonances,
 }) {
@@ -409,6 +494,10 @@ export async function exportDashboardPdf({
     average: weeklySeries?.[0]?.average,
     hyperKey: 'isHyperactive',
   })
+  y += 6
+
+  y = addTitle(doc, 'Evolucion semanal (valencia y activacion)', y, 12)
+  y = drawEvolutionChart(doc, { data: weeklyEvolution, y, height: 64 })
   y += 6
 
   y = drawHourStats(doc, hourStats, y)

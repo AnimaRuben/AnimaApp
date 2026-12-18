@@ -200,8 +200,8 @@ No requiere SQL nuevo. Usa los datos ya cargados en el panel (registros, disonan
 ## Qué hace
 - Debajo de cada panel aparece el botón **Alertas (n)**; las tarjetas están ocultas por defecto.
 - Cada tarjeta muestra un hallazgo informativo. No es clicable y no navega a otra pantalla.
-- Si un hallazgo no se puede calcular con los datos disponibles, se muestra igual pero con `*` al final.
-- Si ningún hallazgo se puede calcular, aparece **Sin datos suficientes para generar alertas.**
+- Si un hallazgo no se puede calcular con los datos disponibles, se omite de la lista y no cuenta en `Alertas (n)`.
+- Si no queda ningún hallazgo calculable, aparece **Sin datos suficientes para generar alertas.**
 - El botón **Recalcular** está debajo de la barra de tiempo. Fuerza el recálculo sin recargar Supabase ni cambiar el estado abierto/cerrado de las listas.
 
 ## Cálculo

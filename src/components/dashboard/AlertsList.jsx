@@ -1,24 +1,24 @@
+export function getVisibleAlerts(alerts) {
+  return (Array.isArray(alerts) ? alerts : []).filter(
+    (alert) => alert?.insufficientData === false
+  )
+}
+
 export default function AlertsList({ id, alerts, open }) {
   if (!open) return null
 
-  const list = Array.isArray(alerts) ? alerts : []
-  const allInsufficient = list.length === 0 || list.every((alert) => alert.insufficientData)
+  const list = getVisibleAlerts(alerts)
 
   return (
     <div className="alerts-list" id={`alerts-${id}`} role="region" aria-label="Alertas del panel">
-      {allInsufficient && (
+      {list.length === 0 && (
         <p className="alerts-empty">Sin datos suficientes para generar alertas.</p>
       )}
 
       {list.map((alert) => (
-        <article
-          key={alert.id}
-          className={`alert-card ${alert.insufficientData ? 'alert-card--insufficient' : ''}`}
-        >
+        <article key={alert.id} className="alert-card">
           <h4 className="alert-title">{alert.title}</h4>
-          <p className="alert-description">
-            {alert.description}{alert.insufficientData ? '*' : ''}
-          </p>
+          <p className="alert-description">{alert.description}</p>
         </article>
       ))}
     </div>

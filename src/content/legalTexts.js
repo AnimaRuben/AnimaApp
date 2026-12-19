@@ -10,7 +10,7 @@ export const consentTexts = {
     'Acepto que mis datos emocionales sean recogidos y tratados con la finalidad de analizar mi estado emocional y planificar intervenciones personalizadas.',
   pushCheckbox: 'Acepto recibir notificaciones push para recordatorios de registro',
   minorNotice:
-    'Para menores de 14 años, el consentimiento debe ser prestado por el padre/madre/tutor legal. Introduce tu email y el email del tutor legal para enviar la autorización.',
+    'Para menores de 14 años, el consentimiento debe ser prestado por el padre/madre/tutor legal. Introduce el email del tutor legal para generar el enlace de autorización; el centro educativo se lo entregará en mano o recogerá el consentimiento en papel. No se envían correos.',
   sections: [
     {
       id: 'finalidad',
@@ -66,7 +66,7 @@ export const privacyPolicyTexts = {
     {
       id: 'destinatarios',
       title: 'Destinatarios y encargados',
-      paragraphs: ['PENDIENTE: pegar aquí el texto de destinatarios/encargados (Supabase, Resend, hosting).'],
+      paragraphs: ['PENDIENTE: pegar aquí el texto de destinatarios/encargados (Supabase, hosting). No se usa ningún proveedor de correo: el enlace del tutor se entrega manualmente.'],
     },
     {
       id: 'derechos',

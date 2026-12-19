@@ -108,9 +108,18 @@ emociones-pwa/
 │   │   ├── LikertScale.jsx          # Escala de intensidad 1-5
 │   │   ├── ConfirmDialog.jsx        # Diálogo de confirmación
 │   │   ├── record/                  # Pasos del formulario de registro
-│   │   └── dashboard/               # Panel admin (provider, paneles, alertas, PDF)
+│   │   ├── dashboard/               # Panel admin (provider, paneles, alertas, PDF)
+│   │   ├── consent/                 # Formulario de consentimiento y tutor
+│   │   ├── legal/                   # Render de documentos legales
+│   │   └── settings/                # Exportación y borrado de cuenta
+│   ├── content/
+│   │   └── legalTexts.js            # Textos legales (pendientes de pegar)
 │   ├── pages/
 │   │   ├── LoginPage.jsx
+│   │   ├── ConsentPage.jsx
+│   │   ├── GuardianConsentConfirmationPage.jsx
+│   │   ├── PrivacyPolicyPage.jsx
+│   │   ├── FamiliesInfoPage.jsx
 │   │   ├── TutorialPage.jsx
 │   │   ├── PwaInstallTutorialPage.jsx
 │   │   ├── RecordPage.jsx
@@ -118,6 +127,8 @@ emociones-pwa/
 │   │   └── DashboardPage.jsx
 │   ├── lib/
 │   │   ├── supabaseClient.js        # Cliente Supabase (anon)
+│   │   ├── consent.js               # Helpers RGPD + llamadas a Edge Functions
+│   │   ├── userDataExport.js        # Exportación JSON del usuario
 │   │   ├── push.js                  # Soporte/alta/baja de suscripción push
 │   │   ├── dashboardQueries.js      # Consultas Supabase del panel
 │   │   ├── dashboardData.js         # Normalización timezone + series/filtros
@@ -133,7 +144,11 @@ emociones-pwa/
 │   ├── phase2a_admin_access.sql     # Rol admin + is_admin() + policies admin
 │   ├── phase2c_ruler_dissonances.sql
 │   ├── phase2c_ruler_dictionary_additions.sql
-│   └── functions/send-reminders/index.ts  # Edge Function de envío
+│   ├── phase1_1_gdpr.sql            # Campos RGPD, tutor, has_valid_consent(), FK
+│   └── functions/
+│       ├── send-reminders/index.ts  # Edge Function de recordatorios push
+│       ├── consent/index.ts         # Consentimiento: genera enlace del tutor (sin email)
+│       └── delete-account/index.ts  # Borrado de cuenta con service_role
 ├── .env.example
 ├── vercel.json
 ├── vite.config.js
@@ -143,7 +158,10 @@ emociones-pwa/
 
 **Archivos clave (responsabilidad rápida):**
 - `src/App.jsx`: rutas (`/login`, `/tutorial`, `/instalar`, `/ajustes`, `/panel`, `/`).
-- `src/components/ProtectedRoute.jsx`: redirecciones por sesión/perfil/tutorial/PWA/admin.
+- `src/components/ProtectedRoute.jsx`: redirecciones por sesión/perfil/tutorial/PWA/admin/consentimiento RGPD.
+- `src/pages/ConsentPage.jsx`: alta de consentimiento; en menores genera y muestra el enlace del tutor (sin envío de correo).
+- `src/lib/consent.js`: `consentStatus`, `hasValidConsent` y llamadas a `consent` / `delete-account`.
+- `src/content/legalTexts.js`: única fuente de los textos de privacidad, consentimiento y familias.
 - `src/context/AuthContext.jsx`: carga/creación defensiva de perfil, sincroniza timezone, acciones `markTutorialSeen`, `markPwaTutorialSeen`, `setNotificationsEnabled`.
 - `src/pages/RecordPage.jsx`: flujo de 5 pasos y guardado en `emotion_records` + `body_sensations`.
 - `src/pages/DashboardPage.jsx`: carga datos, calcula series/resúmenes/alertas, compone paneles.
@@ -159,7 +177,8 @@ Modelo en Supabase (Postgres). Todas las tablas de datos usan RLS.
 
 | Tabla | Propósito | Campos/relaciones clave |
 |---|---|---|
-| `public.profiles` | Perfil de usuario y flags de onboarding/configuración | `id` (PK, FK `auth.users.id`), `email`, `has_seen_tutorial`, `has_seen_pwa_tutorial`, `timezone`, `notifications_enabled`, `role` (`user`/`admin`), timestamps |
+| `public.profiles` | Perfil de usuario y flags de onboarding/configuración/RGPD | `id` (PK, FK `auth.users.id`), `email`, `has_seen_tutorial`, `has_seen_pwa_tutorial`, `timezone`, `notifications_enabled`, `role` (`user`/`admin`), `consent_given_at`, `consent_version`, `birth_date`, `is_under_14`, `guardian_email`, `guardian_consent_given_at`, timestamps |
+| `public.guardian_consent_requests` | Solicitudes de autorización de tutores (solo service_role) | `id`, `user_id` (FK `auth.users`, cascade), `guardian_email`, `token_hash` (SHA-256, unique), `consent_version`, `created_at`, `expires_at`, `confirmed_at` |
 | `public.emotion_records` | Registro emocional principal | `id` (PK), `user_id` (FK `auth.users`), `valence`, `valence_intensity`, `activation`, `activation_intensity`, `feeling_word`, `description` (<=140), `created_at` |
 | `public.body_sensations` | Sensaciones corporales asociadas a un registro | `id` (PK), `record_id` (FK `emotion_records`, cascade), `body_part`, `sensation`, `intensity` |
 | `public.push_subscriptions` | Suscripciones Web Push por dispositivo/usuario | `id`, `user_id`, `endpoint`, `p256dh`, `auth`, `user_agent`, timestamps; `unique(user_id, endpoint)` |
@@ -172,7 +191,8 @@ Modelo en Supabase (Postgres). Todas las tablas de datos usan RLS.
 | Tabla | SELECT | INSERT | UPDATE | DELETE |
 |---|---|---|---|---|
 | `profiles` | propio (`id = auth.uid()`) + admin (`is_admin()`) | propio (`id = auth.uid()`) | propio (`id = auth.uid()`) | — |
-| `emotion_records` | propio (`user_id = auth.uid()`) + admin | propio (`user_id = auth.uid()`) | — | — |
+| `emotion_records` | propio (`user_id = auth.uid()`) + admin | propio (`user_id = auth.uid()`) y `has_valid_consent(auth.uid())` | — | — |
+| `guardian_consent_requests` | — (sin policies; solo service_role desde Edge Functions) | — | — | — |
 | `body_sensations` | propio si el `record_id` pertenece al usuario + admin | propio si el `record_id` pertenece al usuario | — | — |
 | `push_subscriptions` | propio | propio | propio | propio |
 | `notification_schedule` | propio | — (solo funciones SECURITY DEFINER / service role) | — | — |
@@ -182,6 +202,8 @@ Modelo en Supabase (Postgres). Todas las tablas de datos usan RLS.
 ### Funciones / triggers / extensiones
 - `public.handle_new_user()` + trigger `on_auth_user_created`: crea fila en `profiles` al registrarse.
 - `public.is_admin()`: función `SECURITY DEFINER` estable; evita recursión RLS y centraliza el rol admin.
+- `public.has_valid_consent(uuid)`: exige consentimiento vigente y, si es menor de 14, autorización del tutor.
+- `public.protect_gdpr_columns()`: trigger que impide que el cliente anon/authenticated escriba campos RGPD.
 - `generate_notification_schedule_for_user`, `generate_daily_schedules`, `ensure_today_schedule`: generación de horarios (fase 2.5).
 - Extensiones usadas en SQL: `pgcrypto` (UUIDs), y en fase 2.5 también `pg_net` / `pg_cron` (habilitación indicada en SQL).
 
@@ -195,6 +217,7 @@ Modelo en Supabase (Postgres). Todas las tablas de datos usan RLS.
 |---|---|---|---|
 | 1 | Registro emocional base | Auth email+contraseña, tutorial, formulario por pasos, guardado en Supabase | `schema.sql` |
 | 1.5 | Onboarding PWA / ajustes | Tutorial de instalación PWA, página de ajustes, mejoras de flujo | (sin SQL nuevo específico) |
+| 1.1 | RGPD completo | Consentimiento informado, menores con tutor, páginas legales, exportación y borrado de cuenta | `phase1_1_gdpr.sql`, Edge Functions `consent` y `delete-account` |
 | 2.5 | Notificaciones push | Suscripción push, horario local por usuario, Edge Function `send-reminders`, SW recibe/click | `phase2_5_notifications.sql`, secretos/VAPID/función |
 | 2A | Panel admin (base) | Ruta `/panel` solo admin, selector usuario, barra de tiempo compartida, Panel 1 (diario/semanal/horas), normalización por timezone | `phase2a_admin_access.sql` |
 | 2B | Panel 2 (cuadrantes) | Grid 10x10 valencia×activación, detalle de casilla, parcelas por similitud, vista día/resumen | Requiere 2A (lectura admin) |
@@ -212,8 +235,17 @@ Modelo en Supabase (Postgres). Todas las tablas de datos usan RLS.
 
 ### 7.2 Auth y onboarding
 - `/login`: registro/inicio de sesión con Supabase Auth.
-- `ProtectedRoute` controla acceso por sesión y flags (`has_seen_tutorial`, `has_seen_pwa_tutorial`, `role`).
+- `ProtectedRoute` controla acceso por sesión, consentimiento RGPD y flags (`has_seen_tutorial`, `has_seen_pwa_tutorial`, `role`).
 - `AuthContext` carga perfil, lo crea defensivamente si falta y actualiza `timezone` del dispositivo cuando cambia.
+
+### 7.2.1 Consentimiento RGPD (Mejora 1.1)
+1. Sin `consent_given_at` vigente, `/login` y las rutas protegidas redirigen a `/consentimiento`.
+2. La Edge Function `consent` valida la fecha de nacimiento en servidor y calcula `is_under_14`.
+3. Adulto: guarda fecha/versión de consentimiento y continúa al tutorial.
+4. Menor de 14: guarda la solicitud en `guardian_consent_requests` con un token SHA-256 y **devuelve `confirmationUrl`**; no se envía correo. El enlace se muestra y se puede copiar en la pantalla del menor y se conserva en `sessionStorage`.
+5. El centro entrega el enlace en mano o recoge el consentimiento en papel; al abrir `/confirmar-tutor?token=...`, `confirm_guardian` marca `confirmed_at` y `guardian_consent_given_at`.
+6. Hasta entonces `has_valid_consent()` es falsa y RLS impide insertar en `emotion_records`.
+7. En `/ajustes`: exportación `mis_datos_YYYY-MM-DD.json` y borrado con reautenticación; `delete-account` usa `service_role` y el JWT verificado.
 
 ### 7.3 Notificaciones push
 1. Usuario activa notificaciones en `/ajustes` (`NotificationToggle`).
@@ -295,6 +327,7 @@ Ejecutar manualmente en SQL Editor (idempotentes los de fase 2A/2C):
 3. `supabase/phase2a_admin_access.sql` (rol admin + `is_admin()` + policies)
 4. `supabase/phase2c_ruler_dissonances.sql` (disonancias confirmadas)
 5. `supabase/phase2c_ruler_dictionary_additions.sql` (diccionario compartido)
+6. `supabase/phase1_1_gdpr.sql` (consentimiento, tutor, RLS reforzado y FK de borrado)
 
 Asignar admin (después de 2A):
 
@@ -336,6 +369,15 @@ npm run dev -- --host
 - La función valida `Authorization: Bearer <CRON_SECRET>`.
 - **Estado**: implementada en repositorio; su despliegue/operación y hardening de seguridad/observabilidad se consideran tareas operativas pendientes de validación en entorno.
 
+### 9.8 Edge Functions de RGPD (Mejora 1.1)
+- `supabase/functions/consent/index.ts`: acciones `adult`, `under14` y `confirm_guardian`.
+  - Secretos usados: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`.
+  - Para `under14` devuelve `{ ok, status: 'guardian_pending', guardian_email, confirmationUrl, confirmationPath, expires_at }`.
+  - La URL se construye con la cabecera `Origin`/`Referer` de la petición; si no está, `confirmationPath` es relativo y el cliente lo resuelve con `window.location.origin`.
+  - **No hay envío de correos**: no se usan `RESEND_API_KEY`, `GDPR_FROM_EMAIL` ni `SITE_URL`. El enlace lo entrega el centro educativo en mano o recoge el consentimiento en papel.
+  - El token solo se guarda hasheado (SHA-256) en `guardian_consent_requests`; `confirm_guardian` es pública y consume el enlace una sola vez.
+- `supabase/functions/delete-account/index.ts`: verifica el JWT enviado por el cliente y llama a `auth.admin.deleteUser()` con `service_role`. La contraseña solo se usa en cliente para reautenticar; nunca viaja a la función.
+
 ## 10. Seguridad y cumplimiento
 
 ### Seguridad implementada (en código/SQL)
@@ -348,7 +390,10 @@ npm run dev -- --host
 
 ### Consideraciones RGPD / privacidad (operativas)
 - Los registros emocionales y sensaciones corporales son **datos sensibles**: aplicar minimización y acceso restringido.
-- Definir base legal, información a personas usuarias y política de conservación/borrado (no hay automatización de retención/borrado implementada en el repo).
+- Consentimiento explícito antes del primer registro; `has_valid_consent()` se exige también en RLS de `emotion_records`.
+- Menores de 14: autorización del tutor mediante enlace de un solo uso entregado manualmente por el centro; **no se envían correos**.
+- Borrado de cuenta disponible en ajustes con reautenticación y `service_role` solo en servidor; exportación JSON del propio usuario.
+- Definir base legal, información a personas usuarias y política de conservación/borrado.
 - Limitar el número de administradores y revisar accesos periódicamente.
 - El PDF exportado contiene datos personales/sensibles: tratarlo como documento confidencial.
 

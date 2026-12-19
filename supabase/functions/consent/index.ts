@@ -21,6 +21,20 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
 
+// El enlace se entrega manualmente (en mano o en papel) por el centro educativo.
+// Se construye con el origen de la petición para no depender de un secret SITE_URL.
+function getPublicOrigin(req: Request): string | null {
+  const raw = req.headers.get("Origin") || req.headers.get("Referer") || "";
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return `${url.protocol}//${url.host}`;
+  } catch {
+    return null;
+  }
+}
+
 function computeIsUnder14(birthDate: string): boolean {
   const birth = new Date(`${birthDate}T00:00:00Z`);
   if (Number.isNaN(birth.getTime())) throw new Error("Fecha de nacimiento no válida");
@@ -182,13 +196,6 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Introduce un email de tutor válido" }, 400);
     }
 
-    const resendKey = Deno.env.get("RESEND_API_KEY");
-    const fromEmail = Deno.env.get("GDPR_FROM_EMAIL");
-    const siteUrl = Deno.env.get("SITE_URL");
-    if (!resendKey || !fromEmail || !siteUrl) {
-      return json({ error: "Falta configuración de email (RESEND_API_KEY, GDPR_FROM_EMAIL, SITE_URL)" }, 500);
-    }
-
     const token = newToken();
     const tokenHash = await hashToken(token);
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -223,39 +230,19 @@ Deno.serve(async (req: Request) => {
       .eq("id", user.id);
     if (profileError) throw profileError;
 
-    const confirmUrl = `${siteUrl.replace(/\/$/, "")}/confirmar-tutor?token=${encodeURIComponent(token)}`;
-    const emailResponse = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: [guardianEmail],
-        subject: "Autorización de consentimiento - Registro emocional",
-        html: [
-          "<p>Se ha solicitado autorización para el registro emocional de una persona menor de 14 años.</p>",
-          "<p>Puedes revisar la política de privacidad antes de autorizar.</p>",
-          `<p><a href="${confirmUrl}">Autorizar el consentimiento</a></p>`,
-          "<p>Este enlace caduca en 7 días y solo se puede usar una vez.</p>",
-        ].join(""),
-      }),
+    const confirmationPath = `/confirmar-tutor?token=${encodeURIComponent(token)}`;
+    const origin = getPublicOrigin(req);
+    const confirmationUrl = origin ? `${origin}${confirmationPath}` : confirmationPath;
+
+    // No se envía ningún correo: el centro entrega este enlace al tutor en mano/en papel.
+    return json({
+      ok: true,
+      status: "guardian_pending",
+      guardian_email: guardianEmail,
+      confirmationUrl,
+      confirmationPath,
+      expires_at: expiresAt,
     });
-
-    if (!emailResponse.ok) {
-      const detail = await emailResponse.text();
-      console.error("Resend error", emailResponse.status, detail);
-      return json(
-        {
-          error: "La solicitud se guardó, pero no se pudo enviar el correo. Vuelve a intentarlo.",
-          status: "guardian_pending",
-        },
-        502,
-      );
-    }
-
-    return json({ ok: true, status: "guardian_pending", guardian_email: guardianEmail });
   } catch (err) {
     console.error("consent function error", err);
     return json({ error: err instanceof Error ? err.message : "Error interno" }, 500);

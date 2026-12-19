@@ -69,13 +69,22 @@ export function submitAdultConsent({ birthDate }) {
   })
 }
 
+function withAbsoluteConfirmationUrl(payload) {
+  const candidate = payload?.confirmationUrl || payload?.confirmationPath
+  if (!candidate) return payload
+  if (/^https?:\/\//i.test(candidate)) return { ...payload, confirmationUrl: candidate }
+  const origin = typeof window !== 'undefined' ? window.location.origin : ''
+  const path = candidate.startsWith('/') ? candidate : `/${candidate}`
+  return { ...payload, confirmationUrl: `${origin}${path}` }
+}
+
 export function submitMinorConsent({ birthDate, guardianEmail }) {
   return callEdgeFunction('consent', {
     action: 'under14',
     birthDate,
     guardianEmail,
     consentVersion: CONSENT_VERSION,
-  })
+  }).then(withAbsoluteConfirmationUrl)
 }
 
 export function confirmGuardianConsent(token) {

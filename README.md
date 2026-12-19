@@ -284,11 +284,11 @@ Desplegar:
 - `supabase/functions/delete-account`
 
 Secrets comunes: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`.
-Secrets de `consent` para el tutor: `RESEND_API_KEY`, `GDPR_FROM_EMAIL`, `SITE_URL`.
+La función `consent` **no usa** `RESEND_API_KEY`, `GDPR_FROM_EMAIL` ni `SITE_URL`: si los tenías configurados, puedes borrarlos. El enlace se construye con el origen de la petición y se devuelve en la respuesta (`confirmationUrl`).
 
 ## Flujo
 - Login -> consentimiento -> tutorial -> registro.
-- Menores de 14 años: se envía un enlace de una sola vez al tutor; hasta que lo confirme no se puede registrar.
+- Menores de 14 años: se genera un enlace de una sola vez (válido 7 días) que el centro educativo entrega al tutor en mano o recoge el consentimiento en papel. **No se envía ningún correo**. La pantalla del menor muestra y permite copiar el enlace; también se conserva en la sesión del navegador. Hasta que el tutor lo confirme no se puede registrar.
 - Ajustes permite exportar `mis_datos_YYYY-MM-DD.json` y borrar la cuenta con reautenticación por contraseña.
 - `/privacidad` y `/familias` son públicas y están enlazadas desde login y ajustes.
 

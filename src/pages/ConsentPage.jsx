@@ -25,6 +25,24 @@ export default function ConsentPage() {
   const [errorMsg, setErrorMsg] = useState('')
   const [infoMsg, setInfoMsg] = useState('')
 
+  const linkStorageKey = `gdpr_guardian_link_${profile?.id || 'me'}`
+  const [confirmationUrl, setConfirmationUrl] = useState(() => {
+    try {
+      return sessionStorage.getItem(linkStorageKey) || ''
+    } catch {
+      return ''
+    }
+  })
+
+  function storeConfirmationUrl(url) {
+    setConfirmationUrl(url)
+    try {
+      sessionStorage.setItem(linkStorageKey, url)
+    } catch {
+      // Almacenamiento no disponible: el enlace sigue visible en esta sesión.
+    }
+  }
+
   const pending = status === 'guardian_pending'
   const minor = pending || (birthDate ? isUnder14(birthDate) : false)
 
@@ -37,6 +55,16 @@ export default function ConsentPage() {
     document.addEventListener('visibilitychange', handleVisible)
     return () => document.removeEventListener('visibilitychange', handleVisible)
   }, [profile, refreshProfile])
+
+  useEffect(() => {
+    if (status === 'valid') {
+      try {
+        sessionStorage.removeItem(linkStorageKey)
+      } catch {
+        // Nada que limpiar.
+      }
+    }
+  }, [status, linkStorageKey])
 
   if (hasValidConsent(profile)) {
     return <Navigate to={profile.has_seen_tutorial ? '/' : '/tutorial'} replace />
@@ -56,14 +84,18 @@ export default function ConsentPage() {
     return next
   }
 
-  async function handleResend() {
+  async function handleGenerateLink() {
     setErrorMsg('')
     setInfoMsg('')
     setSubmitting(true)
     try {
-      if (!birthDate || !guardianEmail) throw new Error('Faltan la fecha de nacimiento o el email del tutor.')
-      await submitMinorConsent({ birthDate, guardianEmail })
-      setInfoMsg('Hemos enviado un nuevo enlace al tutor.')
+      const effectiveEmail = guardianEmail || profile?.guardian_email || ''
+      if (!birthDate || !effectiveEmail) throw new Error('Faltan la fecha de nacimiento o el email del tutor.')
+      const result = await submitMinorConsent({ birthDate, guardianEmail: effectiveEmail })
+      setGuardianEmail(effectiveEmail)
+      if (result?.confirmationUrl) storeConfirmationUrl(result.confirmationUrl)
+      setInfoMsg('Nuevo enlace generado. El enlace anterior ya no es válido. Entregalo al tutor.')
+      await refreshProfile().catch(() => {})
     } catch (err) {
       setErrorMsg(friendlyError(err))
     } finally {
@@ -92,7 +124,8 @@ export default function ConsentPage() {
     setSubmitting(true)
     try {
       if (minor) {
-        await submitMinorConsent({ birthDate, guardianEmail: guardianEmail.trim() })
+        const result = await submitMinorConsent({ birthDate, guardianEmail: guardianEmail.trim() })
+        if (result?.confirmationUrl) storeConfirmationUrl(result.confirmationUrl)
       } else {
         await submitAdultConsent({ birthDate })
       }
@@ -112,7 +145,7 @@ export default function ConsentPage() {
       }
 
       if (minor) {
-        setInfoMsg('Solicitud enviada. Espera a que el tutor autorice el consentimiento.')
+        setInfoMsg('Enlace generado. Entregalo al tutor o al centro educativo; espera a que autorice el consentimiento.')
       } else {
         navigate((next || profile)?.has_seen_tutorial ? '/' : '/tutorial', { replace: true })
       }
@@ -136,7 +169,8 @@ export default function ConsentPage() {
           submitting={submitting}
           errorMsg={errorMsg}
           infoMsg={infoMsg}
-          onResend={handleResend}
+          confirmationUrl={confirmationUrl}
+          onGenerateLink={handleGenerateLink}
           onRefresh={refresh}
         />
       ) : (

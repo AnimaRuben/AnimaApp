@@ -5,6 +5,7 @@ import {
   deleteRulerDissonance,
 } from '../../lib/dashboardQueries'
 import { getQuadrantOptions, quadrantLabelFromValues } from '../../lib/rulerDictionary'
+import { isNetworkLikeError } from '../../lib/networkErrors'
 
 const QUADRANT_OPTIONS = getQuadrantOptions()
 
@@ -260,15 +261,25 @@ export default function PanelDissonances({
         </div>
       </div>
 
-      {dissonancesError && (
+      {dissonancesError && !isNetworkLikeError(dissonancesError) && (
         <p className="error-text small" style={{ marginBottom: 12 }}>
           No se pudieron cargar/guardar disonancias confirmadas. Si es la primera vez, ejecuta el SQL <code>phase2c_ruler_dissonances.sql</code> en Supabase. Detalle: {dissonancesError}
         </p>
       )}
+      {dissonancesError && isNetworkLikeError(dissonancesError) && (
+        <p className="muted small" style={{ marginBottom: 12 }}>
+          Sin conexión: las disonancias confirmadas se cargarán cuando vuelva la red.
+        </p>
+      )}
 
-      {dictionaryError && (
+      {dictionaryError && !isNetworkLikeError(dictionaryError) && (
         <p className="error-text small" style={{ marginBottom: 12 }}>
           No se pudieron cargar las palabras añadidas al diccionario. Ejecuta el SQL <code>phase2c_ruler_dictionary_additions.sql</code> en Supabase. Detalle: {dictionaryError}
+        </p>
+      )}
+      {dictionaryError && isNetworkLikeError(dictionaryError) && (
+        <p className="muted small" style={{ marginBottom: 12 }}>
+          Sin conexión: el diccionario compartido se cargará cuando vuelva la red.
         </p>
       )}
 

@@ -6,7 +6,25 @@ clientsClaim()
 cleanupOutdatedCaches()
 
 // Precarga de assets generada por VitePWA (injectManifest).
+// __WB_MANIFEST incluye index.html, JS, CSS, manifest e iconos.
 precacheAndRoute(self.__WB_MANIFEST)
+
+// SPA offline: si una navegación (p. ej. /panel) falla sin red, servimos el shell precacheado.
+self.addEventListener('fetch', (event) => {
+  const request = event.request
+  if (request.mode !== 'navigate') return
+
+  event.respondWith(
+    fetch(request).catch(async () => {
+      const cachedShell = await caches.match('/index.html', { ignoreSearch: true })
+      if (cachedShell) return cachedShell
+      return new Response('Sin conexión', {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      })
+    })
+  )
+})
 
 self.addEventListener('push', (event) => {
   let data = {}

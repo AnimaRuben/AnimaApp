@@ -13,6 +13,7 @@ import AlertsSection from '../components/dashboard/AlertsSection'
 import ComparisonMetrics from '../components/dashboard/ComparisonMetrics'
 import { useDashboard } from '../components/dashboard/DashboardProvider'
 import { useAuth } from '../context/AuthContext'
+import { useOfflineSync } from '../context/OfflineSyncContext'
 import {
   fetchDashboardProfiles,
   fetchDashboardRecords,
@@ -32,6 +33,7 @@ import { buildQuadrantCells, buildParcels } from '../lib/quadrantData'
 import { buildDivisions, buildOverlaps, detectDissonances } from '../lib/panel3Data'
 import { buildPanel1Alerts, buildPanel2Alerts, buildPanel3Alerts } from '../lib/alertsData'
 import { buildComparisonMetrics, getSelectionLabel, isGroupSelectionEmpty } from '../lib/comparisonData'
+import { isNetworkLikeError } from '../lib/networkErrors'
 
 function usePanelStats(records, dissonances, dictionaryAdditions) {
   const filteredDailySeries = useMemo(() => buildDailySeries(records), [records])
@@ -55,6 +57,7 @@ function usePanelStats(records, dissonances, dictionaryAdditions) {
 
 export default function DashboardPage() {
   const { user } = useAuth()
+  const { isOnline } = useOfflineSync()
   const { selection, selectAll, selectUser, selectGroup, selectCompare, updateCompareSide, range, setRange, invertSelection } = useDashboard()
 
   const [profiles, setProfiles] = useState([])
@@ -70,6 +73,7 @@ export default function DashboardPage() {
   const [reloadKey, setReloadKey] = useState(0)
   const [dissonancesError, setDissonancesError] = useState('')
   const [dictionaryError, setDictionaryError] = useState('')
+  const [offlineMode, setOfflineMode] = useState(false)
   const [openAlerts, setOpenAlerts] = useState({
     panel1: false, panel2: false, panel3: false,
     panel1A: false, panel1B: false, panel2A: false, panel2B: false, panel3A: false, panel3B: false,
@@ -85,9 +89,15 @@ export default function DashboardPage() {
   }, [])
 
   const load = useCallback(async () => {
-    setLoading(true)
     setError('')
     setDissonancesError('')
+    if (!isOnline) {
+      setOfflineMode(true)
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setOfflineMode(false)
     try {
       const profilesData = await fetchDashboardProfiles()
       setProfiles(profilesData)
@@ -104,10 +114,14 @@ export default function DashboardPage() {
         setCompareRecordsA(recordsA)
         setCompareRecordsB(recordsB)
         const dissErrors = []
-        if (dissA?.__error) { setCompareDissonancesA([]); dissErrors.push(dissA.__error?.message) }
-        else setCompareDissonancesA(dissA)
-        if (dissB?.__error) { setCompareDissonancesB([]); dissErrors.push(dissB.__error?.message) }
-        else setCompareDissonancesB(dissB)
+        if (dissA?.__error) {
+          setCompareDissonancesA([])
+          if (!isNetworkLikeError(dissA.__error)) dissErrors.push(dissA.__error?.message)
+        } else setCompareDissonancesA(dissA)
+        if (dissB?.__error) {
+          setCompareDissonancesB([])
+          if (!isNetworkLikeError(dissB.__error)) dissErrors.push(dissB.__error?.message)
+        } else setCompareDissonancesB(dissB)
         if (dissErrors.length) setDissonancesError(dissErrors.filter(Boolean).join(' | '))
         // mantener modo normal vacío para evitar confusiones
         setRecords([])
@@ -121,18 +135,25 @@ export default function DashboardPage() {
         if (diss?.__error) {
           console.error(diss.__error)
           setDissonances([])
-          setDissonancesError(diss.__error?.message || 'No se pudieron cargar las disonancias confirmadas.')
+          if (!isNetworkLikeError(diss.__error)) {
+            setDissonancesError(diss.__error?.message || 'No se pudieron cargar las disonancias confirmadas.')
+          }
         } else {
           setDissonances(diss)
         }
       }
     } catch (err) {
       console.error(err)
-      setError(err?.message || 'No se pudieron cargar los datos del panel.')
+      if (isNetworkLikeError(err) || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        setOfflineMode(true)
+        setError('')
+      } else {
+        setError(err?.message || 'No se pudieron cargar los datos del panel.')
+      }
     } finally {
       setLoading(false)
     }
-  }, [selection, reloadKey])
+  }, [selection, reloadKey, isOnline])
 
   useEffect(() => {
     load()
@@ -156,7 +177,9 @@ export default function DashboardPage() {
       }
     } catch (err) {
       console.error(err)
-      setDissonancesError(err?.message || 'No se pudieron cargar las disonancias confirmadas.')
+      if (!isNetworkLikeError(err) && !(typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        setDissonancesError(err?.message || 'No se pudieron cargar las disonancias confirmadas.')
+      }
     }
   }, [selection])
 
@@ -167,7 +190,9 @@ export default function DashboardPage() {
       setDictionaryAdditions(rows)
     } catch (err) {
       console.error(err)
-      setDictionaryError(err?.message || 'No se pudieron cargar las palabras añadidas al diccionario.')
+      if (!isNetworkLikeError(err) && !(typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        setDictionaryError(err?.message || 'No se pudieron cargar las palabras añadidas al diccionario.')
+      }
     }
   }, [])
 
@@ -343,7 +368,12 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {error ? (
+      {offlineMode ? (
+        <DashboardEmptyState
+          message="Sin conexión. Conéctate para cargar los datos del panel."
+          onRetry={() => setReloadKey((k) => k + 1)}
+        />
+      ) : error ? (
         <DashboardEmptyState error={error} onRetry={() => setReloadKey((k) => k + 1)} />
       ) : loading ? (
         <DashboardEmptyState loading={true} />

@@ -260,3 +260,11 @@ No requiere SQL nuevo.
 - La interfaz muestra un banner de modo offline y un contador de registros pendientes.
 - Al volver la conexión (o al abrir/recuperar la app con sesión activa), los pendientes se sincronizan automáticamente a Supabase; también hay botón `Sincronizar ahora`.
 - Cada pendiente guarda `userId`: solo se muestran/sincronizan los de la cuenta actual; al cerrar sesión no se borran.
+
+
+## Corrección arranque offline (2.5)
+- La sesión se lee de `localStorage` (`sb-<project-ref>-auth-token`) al arrancar: si hay sesión cacheada se muestra la app sin esperar a Supabase.
+- El perfil también se cachea en `localStorage`; offline se usa esa copia y no se muestra el aviso de SQL/RLS.
+- La verificación de sesión/perfil se hace en segundo plano cuando vuelve la conexión.
+- Los errores de red en el panel muestran estado "Sin conexión" en vez de un error de consulta.
+- El Service Worker sirve `index.html` desde la precaché para rutas SPA al recargar offline.

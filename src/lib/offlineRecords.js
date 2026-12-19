@@ -1,17 +1,8 @@
 import { supabase } from './supabaseClient'
 import { getOfflineDb, PENDING_STORE } from './offlineDb'
+import { isNetworkLikeError } from './networkErrors'
 
-export function isNetworkLikeError(err) {
-  if (!err) return false
-  const msg = String(err.message || err || '').toLowerCase()
-  return (
-    msg.includes('failed to fetch') ||
-    msg.includes('network') ||
-    msg.includes('load failed') ||
-    (msg.includes('fetch') && msg.includes('failed')) ||
-    (err.name === 'TypeError' && msg.includes('fetch'))
-  )
-}
+export { isNetworkLikeError }
 
 export function createLocalId() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID()

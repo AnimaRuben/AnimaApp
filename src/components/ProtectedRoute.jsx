@@ -1,5 +1,6 @@
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import useOnlineStatus from '../hooks/useOnlineStatus'
 
 export default function ProtectedRoute({
   children,
@@ -7,7 +8,8 @@ export default function ProtectedRoute({
   requirePwaTutorialSeen,
   requireAdmin,
 }) {
-  const { user, profile, loading } = useAuth()
+  const { user, profile, loading, profileError } = useAuth()
+  const isOnline = useOnlineStatus()
 
   if (loading) {
     return (
@@ -21,14 +23,17 @@ export default function ProtectedRoute({
     return <Navigate to="/login" replace />
   }
 
-  // Si hay sesión pero no se pudo cargar/crear el perfil, mostrar aviso.
+  // Perfil no disponible: distinguir sin conexión de un error real de SQL/RLS.
   if (!profile) {
+    const offline = !isOnline || profileError === 'network'
     return (
       <div className="page-loading">
         <div>
-          <p>No se pudo cargar tu perfil.</p>
+          <p>{offline ? 'Sin conexión' : 'No se pudo cargar tu perfil.'}</p>
           <p className="muted small">
-            Comprueba la conexión y recarga la página. Si es la primera vez, verifica que el SQL se ejecutó en Supabase.
+            {offline
+              ? 'Estás sin conexión y no hay una copia local del perfil. Vuelve a conectarte para continuar.'
+              : 'Comprueba tus permisos o ejecuta el SQL de perfiles en Supabase. Detalle: ' + (profileError || 'desconocido')}
           </p>
         </div>
       </div>

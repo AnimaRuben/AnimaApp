@@ -10,3 +10,16 @@ if (!supabaseUrl || !supabaseAnonKey) {
 }
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+
+// La librería de Supabase guarda la sesión en localStorage con esta clave.
+// La necesitamos para arrancar offline sin esperar a la verificación de red.
+function getProjectRef(url) {
+  try {
+    const host = new URL(url).hostname
+    return host.split('.')[0] || 'local'
+  } catch {
+    return 'local'
+  }
+}
+
+export const SUPABASE_AUTH_STORAGE_KEY = `sb-${getProjectRef(supabaseUrl)}-auth-token`

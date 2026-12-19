@@ -19,9 +19,9 @@ export const consentTexts = {
         'Antes de comenzar a usar ÁnimaApp, lee y acepta lo siguiente:',
         'Qué datos recogemos: tu correo electrónico y tus registros emocionales (valencia, activación, intensidad, palabra descriptiva, sensaciones corporales y descripción opcional).',
         'Para qué: para analizar tu estado emocional y planificar intervenciones personalizadas.',
-        'Quién los trata: Rubén Tejada Grasa, con correo de contacto ruben.tejada.grasa@gmail.com.',
+        'Quién los trata: Arousal Psicología, con correo de contacto anima.ps.arousal@gmail.com.',
         'Dónde se almacenan: en Supabase, con servidores en la Unión Europea.',
-        'Tus derechos: acceso, rectificación, supresión, portabilidad, limitación y oposición. Puedes ejercerlos escribiendo a ruben.tejada.grasa@gmail.com.',
+        'Tus derechos: acceso, rectificación, supresión, portabilidad, limitación y oposición. Puedes ejercerlos escribiendo a anima.ps.arousal@gmail.com.',
         'Retirada del consentimiento: puedes retirar tu consentimiento en cualquier momento.',
       ],
     },
@@ -46,12 +46,12 @@ export const consentTexts = {
         'Portabilidad: recibir tus datos en un formato estructurado.',
         'Limitación: solicitar que limitemos el tratamiento.',
         'Oposición: oponerte al tratamiento.',
-        'Para ejercerlos, escríbenos a ruben.tejada.grasa@gmail.com. También puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).',
+        'Para ejercerlos, escríbenos a anima.ps.arousal@gmail.com. También puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).',
       ],
     },
   ],
   declaration: [
-    'Declaro tener 14 años o más y acepto que mis datos emocionales sean recogidos y tratados por Rubén Tejada Grasa con la finalidad de analizar mi estado emocional y planificar intervenciones personalizadas.',
+    'Declaro tener 14 años o más y acepto que mis datos emocionales sean recogidos y tratados por Arousal Psicología con la finalidad de analizar mi estado emocional y planificar intervenciones personalizadas.',
   ],
 }
 
@@ -62,10 +62,8 @@ export const privacyPolicyTexts = {
       id: 'responsable',
       title: 'Responsable del tratamiento',
       paragraphs: [
-        'Rubén Tejada Grasa',
-        '18061608F',
-        'C/Beratúa 35 1º izquierda, 26005 Logroño (La Rioja)',
-        'Correo electrónico: ruben.tejada.grasa@gmail.com',
+        'Arousal Psicología',
+        'Correo electrónico: anima.ps.arousal@gmail.com',
       ],
     },
     {
@@ -133,7 +131,7 @@ export const privacyPolicyTexts = {
         'Portabilidad: recibir tus datos en un formato estructurado.',
         'Limitación: solicitar que limitemos el tratamiento.',
         'Oposición: oponerte al tratamiento.',
-        'Para ejercerlos, escríbenos a ruben.tejada.grasa@gmail.com. También puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).',
+        'Para ejercerlos, escríbenos a anima.ps.arousal@gmail.com. También puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).',
       ],
     },
     {
@@ -171,8 +169,8 @@ export const familiesTexts = {
       title: 'Información sobre protección de datos para familias',
       paragraphs: [
         'Aplicación: ÁnimaApp',
-        'Responsable: Rubén Tejada Grasa',
-        'Contacto: ruben.tejada.grasa@gmail.com',
+        'Responsable: Arousal Psicología',
+        'Contacto: anima.ps.arousal@gmail.com',
         'Centro educativo: ___________________________',
       ],
     },
@@ -199,7 +197,7 @@ export const familiesTexts = {
       id: 'responsable',
       title: '¿Quién los trata?',
       paragraphs: [
-        'El responsable del tratamiento es Rubén Tejada Grasa, con correo de contacto ruben.tejada.grasa@gmail.com. El centro educativo _________________ participa como colaborador en el programa.',
+        'El responsable del tratamiento es Arousal Psicología, con correo de contacto anima.ps.arousal@gmail.com. El centro educativo _________________ participa como colaborador en el programa.',
       ],
     },
     {
@@ -228,7 +226,7 @@ export const familiesTexts = {
       id: 'acceso',
       title: '¿Quién puede acceder a los datos?',
       paragraphs: [
-        'Solo el responsable del programa (Rubén Tejada Grasa) puede acceder a los datos de todos los usuarios. Cada usuario solo puede ver sus propios registros. El acceso está protegido con autenticación de dos factores (MFA) y control de acceso basado en roles (RLS).',
+        'Solo el responsable del programa (Arousal Psicología) puede acceder a los datos de todos los usuarios. Cada usuario solo puede ver sus propios registros. El acceso está protegido con autenticación de dos factores (MFA) y control de acceso basado en roles (RLS).',
       ],
     },
     {
@@ -242,7 +240,7 @@ export const familiesTexts = {
         '- Portabilidad: recibir los datos en un formato estructurado.',
         '- Limitación: solicitar que limitemos el tratamiento.',
         '- Oposición: oponerse al tratamiento.',
-        'Para ejercerlos, escriban a ruben.tejada.grasa@gmail.com. También pueden reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).',
+        'Para ejercerlos, escriban a anima.ps.arousal@gmail.com. También pueden reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).',
       ],
     },
     {
@@ -256,7 +254,7 @@ export const familiesTexts = {
       id: 'retirada',
       title: '¿Qué pasa si quieren retirar el consentimiento?',
       paragraphs: [
-        'Pueden retirar el consentimiento en cualquier momento, escribiendo a ruben.tejada.grasa@gmail.com. La retirada del consentimiento no afecta a la licitud del tratamiento realizado antes de la retirada.',
+        'Pueden retirar el consentimiento en cualquier momento, escribiendo a anima.ps.arousal@gmail.com. La retirada del consentimiento no afecta a la licitud del tratamiento realizado antes de la retirada.',
       ],
     },
     {

@@ -1,12 +1,14 @@
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import useOnlineStatus from '../hooks/useOnlineStatus'
+import { hasValidConsent } from '../lib/consent'
 
 export default function ProtectedRoute({
   children,
   requireTutorialSeen,
   requirePwaTutorialSeen,
   requireAdmin,
+  requireConsent = false,
 }) {
   const { user, profile, loading, profileError } = useAuth()
   const isOnline = useOnlineStatus()
@@ -38,6 +40,11 @@ export default function ProtectedRoute({
         </div>
       </div>
     )
+  }
+
+  // RGPD: sin consentimiento válido no se puede registrar ni usar el resto de la app.
+  if (requireConsent && !hasValidConsent(profile)) {
+    return <Navigate to="/consentimiento" replace />
   }
 
   if (requireTutorialSeen === true && !profile.has_seen_tutorial) {

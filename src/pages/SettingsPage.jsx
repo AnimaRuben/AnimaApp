@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom'
 import Layout from '../components/Layout'
 import NotificationToggle from '../components/NotificationToggle'
+import ExportMyDataSection from '../components/settings/ExportMyDataSection'
+import DeleteAccountSection from '../components/settings/DeleteAccountSection'
 
 export default function SettingsPage() {
   return (
     <Layout title="Ajustes">
       <p className="muted intro-text">
-        Aquí puedes activar los recordatorios y volver a ver el tutorial de instalación.
+        Aquí puedes activar los recordatorios, revisar la información legal y gestionar tus datos.
       </p>
 
       <section className="card">
@@ -25,6 +27,21 @@ export default function SettingsPage() {
           Ver tutorial de instalación
         </Link>
       </section>
+
+      <section className="card">
+        <p className="eyebrow">Información legal</p>
+        <h2 className="card-title">Transparencia y derechos</h2>
+        <p className="muted">
+          Puedes consultar en cualquier momento la política de privacidad y la hoja de información para familias.
+        </p>
+        <div className="legal-links">
+          <Link to="/privacidad">Política de privacidad</Link>
+          <Link to="/familias">Información para familias</Link>
+        </div>
+      </section>
+
+      <ExportMyDataSection />
+      <DeleteAccountSection />
     </Layout>
   )
 }

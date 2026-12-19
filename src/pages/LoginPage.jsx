@@ -1,7 +1,8 @@
-import { useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, Navigate } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
+import { hasValidConsent } from '../lib/consent'
 
 export default function LoginPage() {
   const { user, profile, loading } = useAuth()
@@ -11,9 +12,21 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [infoMsg, setInfoMsg] = useState('')
+  const [accountDeleted] = useState(
+    () => typeof sessionStorage !== 'undefined' && sessionStorage.getItem('gdpr_account_deleted') === '1'
+  )
+
+  useEffect(() => {
+    if (accountDeleted) sessionStorage.removeItem('gdpr_account_deleted')
+  }, [accountDeleted])
 
   if (!loading && user && profile) {
-    return <Navigate to={profile.has_seen_tutorial ? '/' : '/tutorial'} replace />
+    const target = !hasValidConsent(profile)
+      ? '/consentimiento'
+      : profile.has_seen_tutorial
+        ? '/'
+        : '/tutorial'
+    return <Navigate to={target} replace />
   }
 
   async function handleSubmit(e) {
@@ -146,6 +159,17 @@ export default function LoginPage() {
                 : 'Crear cuenta'}
           </button>
         </form>
+
+        {accountDeleted && (
+          <p className="message message-info" role="status">
+            Tu cuenta y todos tus datos han sido eliminados.
+          </p>
+        )}
+
+        <div className="legal-links login-legal-links">
+          <Link to="/privacidad">Política de privacidad</Link>
+          <Link to="/familias">Información para familias</Link>
+        </div>
 
         <p className="login-footnote muted">
           {mode === 'signup'

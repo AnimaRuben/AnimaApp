@@ -268,3 +268,29 @@ No requiere SQL nuevo.
 - La verificación de sesión/perfil se hace en segundo plano cuando vuelve la conexión.
 - Los errores de red en el panel muestran estado "Sin conexión" en vez de un error de consulta.
 - El Service Worker sirve `index.html` desde la precaché para rutas SPA al recargar offline.
+
+
+# Mejora 1.1: RGPD completo
+
+## SQL
+Ejecutar en Supabase SQL Editor, en este orden:
+1. `supabase/phase1_1_gdpr.sql` (después de los scripts de fases anteriores).
+
+Añade campos de consentimiento en `profiles`, la tabla `guardian_consent_requests`, el helper `has_valid_consent()`, protección de campos RGPD, endurecimiento del insert de `emotion_records` y recrea las FK de `confirmed_by` con `ON DELETE SET NULL`.
+
+## Edge Functions
+Desplegar:
+- `supabase/functions/consent`
+- `supabase/functions/delete-account`
+
+Secrets comunes: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`.
+Secrets de `consent` para el tutor: `RESEND_API_KEY`, `GDPR_FROM_EMAIL`, `SITE_URL`.
+
+## Flujo
+- Login -> consentimiento -> tutorial -> registro.
+- Menores de 14 años: se envía un enlace de una sola vez al tutor; hasta que lo confirme no se puede registrar.
+- Ajustes permite exportar `mis_datos_YYYY-MM-DD.json` y borrar la cuenta con reautenticación por contraseña.
+- `/privacidad` y `/familias` son públicas y están enlazadas desde login y ajustes.
+
+## Textos legales
+Los textos definitivos se pegan en `src/content/legalTexts.js`. Hay marcadores `PENDIENTE: pegar aquí ...` para política de privacidad, consentimiento informado, declaración responsable e información para familias.

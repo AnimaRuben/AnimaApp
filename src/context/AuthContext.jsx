@@ -12,7 +12,7 @@ import { isNetworkLikeError } from '../lib/networkErrors'
 
 const AuthContext = createContext(null)
 
-const PROFILE_SELECT = 'id, email, has_seen_tutorial, has_seen_pwa_tutorial, timezone, notifications_enabled, role'
+const PROFILE_SELECT = 'id, email, has_seen_tutorial, has_seen_pwa_tutorial, timezone, notifications_enabled, role, consent_given_at, consent_version, birth_date, is_under_14, guardian_email, guardian_consent_given_at'
 
 function getInitialAuthState() {
   const cachedSession = readCachedSession()

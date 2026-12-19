@@ -1786,3 +1786,74 @@ svg {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Mejora 2.5: modo offline */
+.offline-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #d8b26b;
+  background: #fffaf0;
+  color: #6d4c13;
+}
+
+.offline-banner.online-pending {
+  border-color: #a9c8bd;
+  background: #f1f8f5;
+  color: #2f5f50;
+}
+
+.offline-banner.compact {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+}
+
+.offline-banner-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.offline-dot {
+  width: 9px;
+  height: 9px;
+  margin-top: 5px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+  background: #c07a45;
+}
+
+.offline-dot.offline { background: #c0392b; }
+.offline-dot.pending { background: #4f7c6a; }
+
+.offline-banner-text { min-width: 0; }
+.offline-banner-title { margin: 0; font-weight: 700; font-size: 0.95rem; }
+.offline-banner-detail { margin: 2px 0 0; font-size: 0.88rem; line-height: 1.4; }
+.offline-banner-error { margin: 6px 0 0; font-size: 0.82rem; color: #a13c32; }
+
+.offline-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.offline-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid currentColor;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}

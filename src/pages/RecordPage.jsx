@@ -6,8 +6,11 @@ import StepActivation from '../components/record/StepActivation'
 import StepFeelingWord from '../components/record/StepFeelingWord'
 import StepDescription from '../components/record/StepDescription'
 import RecordSuccess from '../components/record/RecordSuccess'
+import OfflineStatusBanner from '../components/OfflineStatusBanner'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
+import { useOfflineSync } from '../context/OfflineSyncContext'
+import { addPendingRecord, createLocalId, isNetworkLikeError } from '../lib/offlineRecords'
 
 const MAX_DESCRIPTION = 140
 const TOTAL_STEPS = 5
@@ -80,12 +83,14 @@ function validateStep(step, form) {
 
 export default function RecordPage() {
   const { user, signOut } = useAuth()
+  const { isOnline, pendingCount, syncing, lastSyncError, refreshPendingCount, syncNow } = useOfflineSync()
 
   const [form, setForm] = useState(() => createInitialForm())
   const [step, setStep] = useState(1)
   const [status, setStatus] = useState('editing') // 'editing' | 'saving' | 'saved'
   const [stepError, setStepError] = useState('')
   const [saveError, setSaveError] = useState('')
+  const [savedMode, setSavedMode] = useState('cloud') // 'cloud' | 'pending'
 
   const isDirty = status !== 'saved' && !isFormEmpty(form)
 
@@ -135,6 +140,21 @@ export default function RecordPage() {
     setStatus('editing')
     setStepError('')
     setSaveError('')
+    setSavedMode('cloud')
+  }
+
+  async function savePendingLocally(recordPayload, sensationsPayload) {
+    await addPendingRecord({
+      localId: createLocalId(),
+      userId: user.id,
+      createdAtLocal: new Date().toISOString(),
+      payload: recordPayload,
+      sensationRows: sensationsPayload,
+    })
+    await refreshPendingCount()
+    setSavedMode('pending')
+    setStatus('saved')
+    setSaveError('')
   }
 
   async function handleSave() {
@@ -156,18 +176,36 @@ export default function RecordPage() {
       return
     }
 
-    setStatus('saving')
-    try {
-      const recordPayload = {
-        user_id: user.id,
-        valence: form.valence,
-        valence_intensity: form.valenceIntensity,
-        activation: form.activation,
-        activation_intensity: form.activationIntensity,
-        feeling_word: form.feelingWord.trim(),
-        description: form.description.trim() || null,
-      }
+    const recordPayload = {
+      user_id: user.id,
+      valence: form.valence,
+      valence_intensity: form.valenceIntensity,
+      activation: form.activation,
+      activation_intensity: form.activationIntensity,
+      feeling_word: form.feelingWord.trim(),
+      description: form.description.trim() || null,
+    }
+    const sensationsPayload = form.sensationRows.map((row) => ({
+      body_part: row.bodyPart.trim(),
+      sensation: row.sensation.trim(),
+      intensity: row.intensity,
+    }))
 
+    setStatus('saving')
+
+    // Sin conexión: guardar directamente en la cola local.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      try {
+        await savePendingLocally(recordPayload, sensationsPayload)
+      } catch (err) {
+        console.error(err)
+        setStatus('editing')
+        setSaveError('No se pudo guardar el registro en el dispositivo.')
+      }
+      return
+    }
+
+    try {
       const { data: record, error: recordError } = await supabase
         .from('emotion_records')
         .insert(recordPayload)
@@ -176,25 +214,29 @@ export default function RecordPage() {
 
       if (recordError) throw recordError
 
-      if (form.sensationRows.length > 0) {
-        const sensationsPayload = form.sensationRows.map((row) => ({
-          record_id: record.id,
-          body_part: row.bodyPart.trim(),
-          sensation: row.sensation.trim(),
-          intensity: row.intensity,
-        }))
-
+      if (sensationsPayload.length > 0) {
+        const sensationsInsert = sensationsPayload.map((row) => ({ ...row, record_id: record.id }))
         const { error: sensationsError } = await supabase
           .from('body_sensations')
-          .insert(sensationsPayload)
-
+          .insert(sensationsInsert)
         if (sensationsError) throw sensationsError
       }
 
+      setSavedMode('cloud')
       setStatus('saved')
       setSaveError('')
     } catch (err) {
       console.error(err)
+      // Fallback offline/red: conservar el registro en IndexedDB para sincronizar luego.
+      const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || isNetworkLikeError(err)
+      if (offline) {
+        try {
+          await savePendingLocally(recordPayload, sensationsPayload)
+          return
+        } catch (localErr) {
+          console.error(localErr)
+        }
+      }
       setStatus('editing')
       setSaveError(
         err?.message
@@ -212,8 +254,16 @@ export default function RecordPage() {
 
   return (
     <Layout title="Nuevo registro" hasUnsavedChanges={isDirty}>
+      <OfflineStatusBanner
+        isOnline={isOnline}
+        pendingCount={pendingCount}
+        syncing={syncing}
+        lastSyncError={lastSyncError}
+        onSyncNow={() => syncNow()}
+      />
+
       {status === 'saved' ? (
-        <RecordSuccess onNewRecord={resetForm} onExit={handleExit} />
+        <RecordSuccess onNewRecord={resetForm} onExit={handleExit} mode={savedMode} pendingCount={pendingCount} />
       ) : (
         <>
           <p className="muted intro-text">

@@ -1,15 +1,19 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { useOfflineSync } from '../context/OfflineSyncContext'
 import ConfirmDialog from './ConfirmDialog'
+import OfflineStatusBanner from './OfflineStatusBanner'
 
 export default function Layout({ children, title, hasUnsavedChanges = false }) {
   const { user, profile, signOut } = useAuth()
+  const { isOnline, pendingCount, syncing, lastSyncError, syncNow } = useOfflineSync()
   const location = useLocation()
   const navigate = useNavigate()
   const onTutorial = location.pathname === '/tutorial'
   const onSettings = location.pathname === '/ajustes'
   const onPanel = location.pathname === '/panel'
+  const showOfflineBanner = !onPanel && !!user
   const [pendingAction, setPendingAction] = useState(null) // 'signout' | 'tutorial' | 'settings' | 'panel' | null
 
   function requestSignOut() {
@@ -91,6 +95,16 @@ export default function Layout({ children, title, hasUnsavedChanges = false }) {
 
       <main className="app-main">
         <div className="page">
+          {showOfflineBanner && (
+            <OfflineStatusBanner
+              isOnline={isOnline}
+              pendingCount={pendingCount}
+              syncing={syncing}
+              lastSyncError={lastSyncError}
+              onSyncNow={() => syncNow()}
+              compact
+            />
+          )}
           {title && <h1 className="page-title">{title}</h1>}
           {children}
         </div>

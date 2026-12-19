@@ -249,3 +249,14 @@ No requiere SQL nuevo.
   - PDF: informe con resumen A/B y secciones por lado.
   - JSON: un unico archivo con estructura { mode: "comparison", range, a: {...}, b: {...} }.
   - CSV: un unico ZIP con los mismos CSV e incluye columnas comparison_side y comparison_label.
+
+
+# Mejora 2.5: modo offline real
+## SQL
+No requiere SQL nuevo.
+
+## Qué hace
+- Si no hay conexión (o falla la red al guardar), el registro se guarda en IndexedDB (librería `idb`) con todos sus campos y sensaciones corporales.
+- La interfaz muestra un banner de modo offline y un contador de registros pendientes.
+- Al volver la conexión (o al abrir/recuperar la app con sesión activa), los pendientes se sincronizan automáticamente a Supabase; también hay botón `Sincronizar ahora`.
+- Cada pendiente guarda `userId`: solo se muestran/sincronizan los de la cuenta actual; al cerrar sesión no se borran.

@@ -7,10 +7,12 @@ import RecordPage from './pages/RecordPage'
 import SettingsPage from './pages/SettingsPage'
 import DashboardPage from './pages/DashboardPage'
 import { DashboardProvider } from './components/dashboard/DashboardProvider'
+import { OfflineSyncProvider } from './context/OfflineSyncContext'
 
 export default function App() {
   return (
-    <Routes>
+    <OfflineSyncProvider>
+      <Routes>
       <Route path="/login" element={<LoginPage />} />
 
       <Route
@@ -60,7 +62,8 @@ export default function App() {
         }
       />
 
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </OfflineSyncProvider>
   )
 }
